@@ -28,7 +28,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Collapsible element and button confirmation tests.
+ * Collapsible and section elements with header elements, button confirmation and icon tests.
  *
  * @package     tool_mulib
  * @copyright   2026 Petr Skoda
@@ -36,6 +36,8 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(\tool_mulib\muform\element\collapsible::class)]
 #[CoversClass(\tool_mulib\muform\element\button::class)]
+#[CoversClass(\tool_mulib\muform\element\section::class)]
+#[CoversClass(\tool_mulib\muform\util\header_elements_trait::class)]
 #[Group('MuTMS')]
 final class collapsible_test extends muform_testcase {
     public function test_render(): void {
@@ -58,6 +60,40 @@ final class collapsible_test extends muform_testcase {
         $this->assertStringNotContainsString('data-muform-collapsible-errors', $html);
         $this->assertStringContainsString(' data-muform-confirm="Really?"', $html);
         $this->assertStringContainsString('name="remove" value="1" class="btn btn-link btn-sm"', $html);
+    }
+
+    public function test_header_elements_and_icons(): void {
+        $form = new collapsible_form($this->get_url(), []);
+        $html = $this->render($form);
+
+        // Icon buttons show the icon, the label is the tooltip and hidden text.
+        $this->assertMatchesRegularExpression(
+            '~name="up" value="1" class="btn btn-icon" title="Move up"[^>]*><i class="icon fa-fw fa-solid fa-arrow-up" aria-hidden="true"></i>'
+            . '<span class="visually-hidden">Move up</span></button>~',
+            $html
+        );
+        $this->assertMatchesRegularExpression('~name="delete" value="1" class="btn btn-icon" title="Delete row"[^>]*>.*?<span class="visually-hidden">Delete row</span>~s', $html);
+
+        // Header elements are rendered in the summary or legend, not in the body.
+        $second = substr($html, strpos($html, 'data-muform-name="second"'));
+        $this->assertLessThan(strpos($second, '</summary>'), strpos($second, 'name="up"'));
+        $this->assertStringContainsString('<span class="muform-collapsible-header ms-auto me-2">', $second);
+        $third = substr($html, strpos($html, 'data-muform-name="third"'));
+        $this->assertLessThan(strpos($third, '</legend>'), strpos($third, 'name="delete"'));
+        $this->assertGreaterThan(strpos($third, '</legend>'), strpos($third, 'name="city"'));
+        // The first collapsible has no header elements.
+        $first = substr($html, strpos($html, 'data-muform-name="first"'), strpos($html, 'data-muform-name="second"') - strpos($html, 'data-muform-name="first"'));
+        $this->assertStringNotContainsString('muform-collapsible-header', $first);
+
+        // Header buttons work like other buttons.
+        $this->simulate_post(collapsible_form::class, ['name' => 'Jane', 'nick' => 'JD', 'up' => '1']);
+        $form = new collapsible_form($this->get_url(), []);
+        $this->assertTrue($form->get_element('up')->get_value());
+    }
+
+    public function test_invalid_icon(): void {
+        $this->expectException(\core\exception\coding_exception::class);
+        (new \tool_mulib\muform\element\reload('x', 'X'))->set_icon('<b>');
     }
 
     public function test_submit_and_errors(): void {

@@ -56,6 +56,24 @@ abstract class button extends element {
     /** @var string|null confirmation question asked in the browser before the button submits */
     private ?string $confirm = null;
 
+    /** @var string|null icon of icon buttons */
+    private ?string $icon = null;
+
+    /**
+     * Show only an icon, the label becomes the tooltip and the accessible name; for small actions
+     * repeated in many rows (remove, move up, move down).
+     *
+     * @param string|null $icon Font Awesome classes ("fa-trash") or pix icon "component:name" ("core:t/up"), null means label
+     * @return static
+     */
+    public function set_icon(?string $icon): static {
+        if ($icon !== null && !preg_match('/^(fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|[a-z][a-z0-9_]*:[a-zA-Z0-9_\/.-]+)$/', $icon)) {
+            throw new \core\exception\coding_exception('Invalid button icon');
+        }
+        $this->icon = $icon;
+        return $this;
+    }
+
     /**
      * Ask for confirmation before the button submits the form, only in browsers with JavaScript.
      *
@@ -100,6 +118,16 @@ abstract class button extends element {
         $context['is_submitifchanged'] = false;
         // Wizard stage navigation in the browser presses the back or continue button of the stage.
         $context['wizardbutton'] = '';
+        $context['iconhtml'] = '';
+        if ($this->icon !== null) {
+            if (str_starts_with($this->icon, 'fa-')) {
+                $classes = str_contains($this->icon, ' ') ? $this->icon : 'fa-solid ' . $this->icon;
+                $context['iconhtml'] = \html_writer::tag('i', '', ['class' => 'icon fa-fw ' . $classes, 'aria-hidden' => 'true']);
+            } else {
+                [$component, $name] = explode(':', $this->icon, 2);
+                $context['iconhtml'] = $output->pix_icon($name, '', $component);
+            }
+        }
         return $context;
     }
 }

@@ -33,6 +33,8 @@ use tool_mulib\muform\element;
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class collapsible extends element {
+    use \tool_mulib\muform\util\header_elements_trait;
+
     /** @var string|null key of the remembered collapsed state */
     private ?string $statekey = null;
 
@@ -85,7 +87,7 @@ final class collapsible extends element {
         $context['statekey'] = $this->statekey ?? '';
         $context['summary'] = clean_string($this->summary);
         $context['has_child_errors'] = $this->has_child_errors($this, $allerrors);
-        return $context;
+        return $this->split_header_elements($context);
     }
 
     /**

@@ -28,6 +28,8 @@ use tool_mulib\muform\element;
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class section extends element {
+    use \tool_mulib\muform\util\header_elements_trait;
+
     /**
      * Constructor.
      *
@@ -52,5 +54,10 @@ final class section extends element {
     #[\Override]
     protected function parse_value(): void {
         $this->value = null;
+    }
+
+    #[\Override]
+    protected function get_template_data(\core\output\core_renderer $output, array $allerrors): array {
+        return $this->split_header_elements(parent::get_template_data($output, $allerrors));
     }
 }

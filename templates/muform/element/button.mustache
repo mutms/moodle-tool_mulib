@@ -35,6 +35,7 @@
     * is_link - link style for minor actions
     * is_submitifchanged - true if the button validates and submits the form when the user changed it (wizard Back)
     * is_small - small button
+    * iconhtml - icon of icon buttons, the label is the tooltip and hidden text
 
     Example context (json):
     {
@@ -42,5 +43,5 @@
         "is_primary": true, "is_novalidate": false, "wizardbutton": "", "is_hidden": false, "is_disabled": false
     }
 }}
-<button type="submit" id="{{id}}" name="{{name}}" value="1" class="btn {{#is_primary}}btn-primary{{/is_primary}}{{#is_link}}btn-link{{/is_link}}{{^is_primary}}{{^is_link}}btn-secondary{{/is_link}}{{/is_primary}}{{#is_small}} btn-sm{{/is_small}}"
-        data-muform-element="{{type}}" data-muform-component="{{component}}" data-muform-name="{{name}}" data-muform-role="{{role}}"{{#is_novalidate}} formnovalidate{{/is_novalidate}}{{#is_download}} formtarget="_blank" data-muform-download="1"{{/is_download}}{{#confirm}} data-muform-confirm="{{confirm}}"{{/confirm}}{{#is_submitifchanged}} data-muform-submit-if-changed="1"{{/is_submitifchanged}}{{#wizardbutton}} data-muform-wizard="{{wizardbutton}}"{{/wizardbutton}}{{#is_hidden}} hidden data-muform-hidden="1"{{/is_hidden}}{{#is_disabled}} disabled data-muform-disabled="1"{{/is_disabled}}>{{label}}</button>
+<button type="submit" id="{{id}}" name="{{name}}" value="1" class="btn {{#iconhtml}}btn-icon{{/iconhtml}}{{^iconhtml}}{{#is_primary}}btn-primary{{/is_primary}}{{#is_link}}btn-link{{/is_link}}{{^is_primary}}{{^is_link}}btn-secondary{{/is_link}}{{/is_primary}}{{/iconhtml}}{{#is_small}} btn-sm{{/is_small}}"{{#iconhtml}} title="{{label}}"{{/iconhtml}}
+        data-muform-element="{{type}}" data-muform-component="{{component}}" data-muform-name="{{name}}" data-muform-role="{{role}}"{{#is_novalidate}} formnovalidate{{/is_novalidate}}{{#is_download}} formtarget="_blank" data-muform-download="1"{{/is_download}}{{#confirm}} data-muform-confirm="{{confirm}}"{{/confirm}}{{#is_submitifchanged}} data-muform-submit-if-changed="1"{{/is_submitifchanged}}{{#wizardbutton}} data-muform-wizard="{{wizardbutton}}"{{/wizardbutton}}{{#is_hidden}} hidden data-muform-hidden="1"{{/is_hidden}}{{#is_disabled}} disabled data-muform-disabled="1"{{/is_disabled}}>{{#iconhtml}}{{{iconhtml}}}<span class="visually-hidden">{{label}}</span>{{/iconhtml}}{{^iconhtml}}{{label}}{{/iconhtml}}</button>

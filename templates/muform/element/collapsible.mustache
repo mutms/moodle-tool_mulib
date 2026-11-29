@@ -33,6 +33,7 @@
     * statekey - key of the collapsed state remembered in the browser session, empty means not remembered
     * summary - plain text shown after the label
     * has_child_errors - an element inside has errors, the section is shown expanded with an indicator
+    * header_elements - child elements rendered in the header next to the summary (set_header_elements())
 
     Example context (json):
     {
@@ -40,7 +41,7 @@
         "label": "General", "is_hidden": false, "is_disabled": false,
         "elements_byname": {"name": {"name": "name", "html": "<div>...</div>"} },
         "elements": [{"name": "name", "html": "<div>...</div>"}],
-        "statekey": "", "summary": "Two items", "has_child_errors": false
+        "statekey": "", "summary": "Two items", "has_child_errors": false, "header_elements": []
     }
 }}
 <details id="fitem_{{id}}" class="accordion accordion-item muform-collapsible" open data-muform-element="{{type}}" data-muform-component="{{component}}" data-muform-name="{{name}}"{{#statekey}} data-muform-statekey="{{statekey}}"{{/statekey}}{{#has_child_errors}} data-muform-collapsible-errors="1"{{/has_child_errors}}{{#is_hidden}} hidden data-muform-hidden="1"{{/is_hidden}}{{#is_disabled}} data-muform-disabled="1"{{/is_disabled}}>
@@ -48,6 +49,7 @@
         <span id="{{id}}" class="fw-bold">{{label}}</span>
         <span class="muform-collapsible-summary text-muted ms-2">{{summary}}</span>
         <span class="muform-collapsible-errors text-danger ms-2"{{^has_child_errors}} hidden{{/has_child_errors}}>{{#pix}}i/warning, core{{/pix}}<span class="visually-hidden">{{#str}}muform_collapsibleerrors, tool_mulib{{/str}}</span></span>
+        {{#header_elements.0}}<span class="muform-collapsible-header ms-auto me-2">{{#header_elements}}{{{html}}}{{/header_elements}}</span>{{/header_elements.0}}
     </summary>
     <div class="accordion-body">
         {{#elements}}{{{html}}}{{/elements}}

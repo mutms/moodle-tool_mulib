@@ -575,6 +575,11 @@ something.
 
 Buttons have `set_confirm($question)`: the browser asks before the button submits, typically a reload
 button that throws away entered data such as "Remove row". There is no confirmation without JavaScript.
+`set_icon('fa-trash')` (or a pix icon `'core:t/up'`) shows only the icon, the label becomes the tooltip and the
+hidden accessible text - for small actions repeated in many rows.
+
+`section` and `collapsible` have `set_header_elements([...names])`: those child elements (usually icon buttons such
+as remove, move up and move down of a row) are rendered in the legend or summary next to the label instead of the body.
 
 For a really custom part of a page, such as an editor with a preview pane, write your own layout
 element in your plugin with its own template and ES module. The module should find its children by

@@ -21,12 +21,13 @@ namespace tool_mulib\phpunit\muform\fixtures;
 use tool_mulib\muform\element\buttons;
 use tool_mulib\muform\element\collapsible;
 use tool_mulib\muform\element\reload;
+use tool_mulib\muform\element\section;
 use tool_mulib\muform\element\submit;
 use tool_mulib\muform\element\text;
 use tool_mulib\muform\form;
 
 /**
- * Test form with collapsible sections.
+ * Test form with collapsible sections, a section and icon buttons in their headers.
  *
  * @package     tool_mulib
  * @copyright   2026 Petr Skoda
@@ -41,6 +42,12 @@ final class collapsible_form extends form {
         $this->add((new text('nick', 'Nick'))->set_required(true), 'second');
         $remove = (new reload('remove', 'Remove'))->set_attribute('link', true)->set_attribute('small', true);
         $this->add($remove->set_confirm('Really?'), 'second');
+        $this->add((new reload('up', 'Move up'))->set_icon('fa-arrow-up'), 'second');
+        $this->get_element('second')->set_header_elements(['up']);
+        $this->add(new section('third', 'Third'));
+        $this->add(new text('city', 'City'), 'third');
+        $this->add((new reload('delete', 'Delete row'))->set_icon('core:t/delete'), 'third');
+        $this->get_element('third')->set_header_elements(['delete']);
         $this->add(new buttons('buttons'));
         $this->add(new submit(), 'buttons');
     }
