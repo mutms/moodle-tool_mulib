@@ -793,16 +793,16 @@ for `submit_stage()` of the same request. Optional hooks:
   there only move to the next or previous stage and nothing is submitted;
 - `keeps_later_stages()` is for wizards editing existing data: all stages are completed from the
   start, submitting one goes to the following stage and the later ones stay completed;
-- `get_stage_descriptions()` returns a short plain text description per stage, shown under the
-  labels of the vertical stepper (as titles in the horizontal one); wizards with descriptions also get
-  a heading of the current stage above the form (label, and the description when the stepper is
-  horizontal), so do not combine them with a per-stage `get_heading()`;
+- `get_stage_descriptions()` optionally returns a few plain text words per stage saying what it is
+  about (not an instruction), shown in small letters under the labels of the vertical stepper
+  and nowhere else; longer instructions are elements of the stage form;
 - `is_draft_allowed()`, `save_draft()` and `get_draft_label()` add saving of drafts from any stage,
   see Wizard drafts below;
 - `is_reset_allowed()` adds "Start again" to the left of the bar of locked stages: after a
   confirmation the stored wizard is deleted and a new one starts, for wizards creating new records
   whose locked first stage cannot be changed otherwise;
-- `get_heading()` is printed above the stepper, when the page heading is not the wizard title;
+- `get_heading()` is the name of the wizard printed above the stepper, when the page heading is not the
+  wizard title; never the stage, its label from `get_stages()` is always the heading above the form;
 - `render_page()` prints the page.
 
 ### Wizard access control

@@ -419,22 +419,26 @@ final class wizard_test extends \advanced_testcase {
         $wizard->complete_stage('columns', []);
         $valid = ['source' => true, 'columns' => true, 'options' => false];
         $this->resolve($wizard, fn(string $name) => $valid[$name], 'columns');
-        $html = $wizard->render($PAGE->get_renderer('core'), $pageurl, $form, ['source' => 'Where <b>from</b>']);
+        $descriptions = ['source' => 'Where <b>from</b>', 'columns' => 'What they hold'];
+        $html = $wizard->render($PAGE->get_renderer('core'), $pageurl, $form, $descriptions);
 
         $this->assertStringContainsString('<nav aria-label="' . get_string('muform_steps', 'tool_mulib') . '"', $html);
         $sourceurl = $wizard->get_url($pageurl, 'source')->out(false);
         $link = '<a class="muform-stepper-label stretched-link" href="';
         $this->assertStringContainsString(
             $link . s($sourceurl) . '" data-muform-wizard-stage="source" data-muform-wizard-direction="back"'
-            . ' title="Where &#60;b&#62;from&#60;/b&#62;">Source &#60;b&#62;data&#60;/b&#62;</a>',
+            . '>Source &#60;b&#62;data&#60;/b&#62;</a>',
             $html
         );
         $this->assertStringContainsString(
-            '<span class="muform-stepper-description" aria-hidden="true">Where &#60;b&#62;from&#60;/b&#62;</span>',
+            '<span class="muform-stepper-description">Where &#60;b&#62;from&#60;/b&#62;</span>',
             $html
         );
         // Heading of the current stage.
         $this->assertStringContainsString('<h2 class="h4 mb-1">Columns</h2>', $html);
+        $this->assertSame(2, substr_count($html, '<span class="muform-stepper-description"'));
+        // Descriptions are not repeated anywhere.
+        $this->assertSame(1, substr_count($html, 'What they hold'));
         $this->assertStringContainsString('<li class="muform-stepper-item active current" aria-current="step">', $html);
         $this->assertStringContainsString('<span class="muform-stepper-label">Columns</span>', $html);
         // The first stage that is not completed is reachable.
@@ -454,6 +458,7 @@ final class wizard_test extends \advanced_testcase {
         $form = new \tool_mulib\phpunit\muform\fixtures\simple_form($wizard->get_url($pageurl, 'source'), []);
         $this->resolve($wizard, fn() => true, null);
         $html = $wizard->render($PAGE->get_renderer('core'), $pageurl, $form);
+        $this->assertStringContainsString('<h2 class="h4 mb-1">Source &#60;b&#62;data&#60;/b&#62;</h2>', $html);
         $this->assertFalse($form->is_dirty());
         $this->assertStringNotContainsString('data-muform-dirty', $html);
         $this->assertSame(0, substr_count($html, $link));

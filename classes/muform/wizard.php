@@ -374,7 +374,7 @@ final class wizard {
             if (!$state['skipped']) {
                 $total++;
                 if ($state['current']) {
-                    $current = ['number' => $total, 'label' => $this->stages[$name], 'description' => $description];
+                    $current = ['number' => $total, 'label' => $this->stages[$name]];
                 }
             }
             $currentseen = $currentseen || $state['current'];
@@ -395,10 +395,8 @@ final class wizard {
             'title' => clean_string(get_string('muform_steps', 'tool_mulib')),
             'skippedhint' => clean_string(get_string('muform_stepskipped', 'tool_mulib')),
             'stages' => $items,
-            // Only wizards with descriptions get the stage heading, older wizards may print their own via get_heading().
-            'has_heading' => $current !== null && $descriptions,
+            'has_heading' => $current !== null,
             'heading' => $current ? clean_string($current['label']) : '',
-            'description' => $current['description'] ?? '',
             'formhtml' => $form->render($output),
         ]);
     }

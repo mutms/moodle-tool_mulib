@@ -68,11 +68,16 @@ final class collapsible_test extends muform_testcase {
 
         // Icon buttons show the icon, the label is the tooltip and hidden text.
         $this->assertMatchesRegularExpression(
-            '~name="up" value="1" class="btn btn-icon" title="Move up"[^>]*><i class="icon fa-fw fa-solid fa-arrow-up" aria-hidden="true"></i>'
+            '~name="up" value="1" class="btn btn-icon" title="Move up"[^>]*>'
+            . '<i class="icon fa-fw fa-solid fa-arrow-up" aria-hidden="true"></i>'
             . '<span class="visually-hidden">Move up</span></button>~',
             $html
         );
-        $this->assertMatchesRegularExpression('~name="delete" value="1" class="btn btn-icon" title="Delete row"[^>]*>.*?<span class="visually-hidden">Delete row</span>~s', $html);
+        $this->assertMatchesRegularExpression(
+            '~name="delete" value="1" class="btn btn-icon" title="Delete row"[^>]*>'
+            . '.*?<span class="visually-hidden">Delete row</span>~s',
+            $html
+        );
 
         // Header elements are rendered in the summary or legend, not in the body.
         $second = substr($html, strpos($html, 'data-muform-name="second"'));
@@ -82,7 +87,8 @@ final class collapsible_test extends muform_testcase {
         $this->assertLessThan(strpos($third, '</legend>'), strpos($third, 'name="delete"'));
         $this->assertGreaterThan(strpos($third, '</legend>'), strpos($third, 'name="city"'));
         // The first collapsible has no header elements.
-        $first = substr($html, strpos($html, 'data-muform-name="first"'), strpos($html, 'data-muform-name="second"') - strpos($html, 'data-muform-name="first"'));
+        $start = strpos($html, 'data-muform-name="first"');
+        $first = substr($html, $start, strpos($html, 'data-muform-name="second"') - $start);
         $this->assertStringNotContainsString('muform-collapsible-header', $first);
 
         // Header buttons work like other buttons.

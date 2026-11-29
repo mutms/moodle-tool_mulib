@@ -190,7 +190,8 @@ abstract class wizard_page {
     }
 
     /**
-     * Short descriptions of stages, shown in the stepper and below the heading of the current stage.
+     * Optional descriptions of stages, a few words saying what the stage is about (not an instruction),
+     * shown only in the vertical stepper.
      *
      * @return array<string,string> plain text indexed by stage names, stages without description are left out
      */
@@ -248,7 +249,7 @@ abstract class wizard_page {
     }
 
     /**
-     * Heading printed above the stepper.
+     * Name of the wizard printed above the stepper, the label of the current stage is always above its form.
      *
      * @return string|null null means no heading, for example when the page layout shows the title
      */
