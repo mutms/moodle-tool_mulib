@@ -875,7 +875,15 @@ for example after a failed validation, or after `$form->set_changed(true)`.
 values. The page stores the changed state and marks the stage as changed (`wizard::mark_changed()`),
 so Back validates it; the mark is forgotten when the stage is completed.
 
-Cancel and the final submit delete the row. The stepper is
+Cancel and the final submit delete the row. A page URL with the id of a wizard that no longer
+exists (finished or cancelled, typically opened with the browser Back button) redirects to
+`get_return_url()` with a warning instead of starting an empty wizard. Every stage has its own URL (requests without the stage
+parameter are redirected), so the browser Back button opens the previous stage. Pages restored by the browser
+Back and Forward buttons from the back/forward cache are reloaded, so they show the stage with the
+current data and working buttons; ordinary forms only enable the buttons disabled by the double
+submit protection again.
+
+The stepper is
 horizontal for up to 6 steps when there is room, and a sticky column left of the form in wide pages.
 With completed stages the form is marked dirty, so leaving the wizard (any other link) asks for
 confirmation; moving between steps never asks.

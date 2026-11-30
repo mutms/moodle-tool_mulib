@@ -393,6 +393,12 @@ abstract class wizard_page {
             redirect($this->get_return_url());
         }
         if (!$wizard) {
+            if (optional_param(wizard::PARAM, 0, PARAM_INT) > 0) {
+                // Finished or cancelled wizard opened again, typically with the browser Back button;
+                // starting an empty wizard here would look like lost data.
+                \core\notification::warning(get_string('muform_wizard_expired', 'tool_mulib'));
+                redirect($this->get_return_url());
+            }
             $this->wizard = wizard::start($name, $stages);
             redirect($this->wizard->get_url($pageurl, $this->start_state()));
         }
@@ -405,6 +411,11 @@ abstract class wizard_page {
             if ($url !== null) {
                 redirect($url);
             }
+        }
+        if (optional_param(wizard::STAGE_PARAM, null, PARAM_ALPHA) === null) {
+            // Every stage has its own URL, so the browser Back button opens the previous stage (forms always
+            // submit to the URL with the stage, only redirects come without it).
+            redirect($wizard->get_url($pageurl, $this->stage));
         }
         $this->formurl = $wizard->get_url($pageurl, $this->stage);
         $locked = $this->is_stage_locked($this->stage);

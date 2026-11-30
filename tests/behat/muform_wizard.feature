@@ -82,6 +82,26 @@ Feature: muform wizard helper
     Then I should see "Stage choice" in the "#muform_state" "css_element"
     And "//nav[contains(@class, 'muform-wizard-stages')]//a[normalize-space()='Summary']" "xpath_element" should not exist
 
+  Scenario: Browser Back shows the current stage and refuses finished wizards
+    Given I am on fixture page "/admin/tool/mulib/tests/behat/fixtures/muform_wizard.php"
+    When I set the following muform fields:
+      | fullname | Jane Doe |
+    And I press "Continue"
+    And I set the following muform fields:
+      | colour | Green |
+    And I press "Continue"
+    Then I should see "Stage summary" in the "#muform_state" "css_element"
+    When I press the "back" button in the browser
+    Then I should see "Stage choice" in the "#muform_state" "css_element"
+    And the "Continue" "button" should be enabled
+    When I press "Continue"
+    Then I should see "Stage summary" in the "#muform_state" "css_element"
+    When I press "Finish"
+    Then I should see "Wizard finished for Jane Doe" in the "#muform_state" "css_element"
+    When I press the "back" button in the browser
+    Then I should see "This wizard is no longer available, it was finished or cancelled."
+    And I should see "Wizard cancelled" in the "#muform_state" "css_element"
+
   Scenario: Cancel deletes the state and a new wizard starts
     Given I am on fixture page "/admin/tool/mulib/tests/behat/fixtures/muform_wizard.php"
     When I set the following muform fields:

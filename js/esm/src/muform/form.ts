@@ -120,6 +120,9 @@ export class MuForm implements FormApi {
     /** True once a submission left the browser, every later submit event is refused. */
     private submitting = false;
 
+    /** Submit buttons disabled by the double submit protection. */
+    private disabledButtons: HTMLButtonElement[] = [];
+
     /** Change checker from core, when available. */
     private changechecker?: ChangeChecker;
 
@@ -163,6 +166,7 @@ export class MuForm implements FormApi {
         this.form.addEventListener('muform:change', (event) => this.onChange((event as CustomEvent<ChangeDetail>).detail));
         this.form.addEventListener('submit', (event) => this.onSubmit(event));
         this.form.addEventListener('keydown', (event) => this.onKeyDown(event));
+        window.addEventListener('pageshow', (event) => this.onPageShow(event));
 
         if (this.form.dataset.muformHasErrors === '1') {
             this.focusFirstError();
@@ -439,10 +443,34 @@ export class MuForm implements FormApi {
         this.changechecker?.markFormSubmitted(this.form);
         // Double submit protection, the browser keeps the submitter value when disabled after this event.
         window.setTimeout(() => {
-            for (const button of this.form.querySelectorAll<HTMLButtonElement>('button[type="submit"]')) {
+            for (const button of this.form.querySelectorAll<HTMLButtonElement>('button[type="submit"]:not([disabled])')) {
                 button.disabled = true;
+                this.disabledButtons.push(button);
             }
         }, 0);
+    }
+
+    /**
+     * The browser Back and Forward buttons may restore the page from the back/forward cache as it was
+     * when it was left, after a submission with disabled buttons. Wizards keep their state on the server,
+     * so the page is reloaded and shows the stage with the current data - a submitted stale page could
+     * overwrite newer values. Other forms keep their values only in the page, so they are made usable again.
+     *
+     * @param event the pageshow event
+     */
+    private onPageShow(event: PageTransitionEvent): void {
+        if (!event.persisted) {
+            return;
+        }
+        if (this.form.closest('.muform-wizard')) {
+            window.location.reload();
+            return;
+        }
+        this.submitting = false;
+        for (const button of this.disabledButtons) {
+            button.disabled = false;
+        }
+        this.disabledButtons = [];
     }
 
     /**
