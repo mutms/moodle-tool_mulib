@@ -30,8 +30,8 @@ defined('MOODLE_INTERNAL') || die();
 
 /** @var stdClass $plugin */
 $plugin->component = 'tool_mulib';
-$plugin->version = 2026112653;
+$plugin->version = 2026120453;
 $plugin->requires = 2026091600;
 $plugin->supported = [503, 503];
 
-$plugin->release = 'v5.3.1.00';
+$plugin->release = 'v5.3.2.00';
