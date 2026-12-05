@@ -190,7 +190,9 @@ Capability: `tool/mulib:useextdb`.
   `/opt/mpd/docs/moodle-agents.md` first: tools for install, upgrade, backups, PHPUnit, Behat and code checks,
   and what `mpd reset` destroys.
 - Namespaces: `tool_mulib\muform\` forms, `tool_mulib\local\` internal APIs, `tool_mulib\output\`
-  renderables, `tool_mulib\route\` REST routes (muform endpoints are browser only).
+  renderables, `tool_mulib\route\` REST routes (muform endpoints are browser only). REST routes of all MuTMS plugins
+  are internal endpoints for their own JavaScript and ignore most of Moodle's REST style guide; session routes
+  declare `#[scopeset(new local\router\internal_scope())]` so access tokens cannot call them, see `docs/rest.md`.
 - JS lives in `js/esm/src` (TypeScript). Setup once in the Moodle root: `nvm install && npm install`.
   Build from the mulib directory (grunt then builds only this plugin): `nvm use && npx grunt esm`.
   From the Moodle root check with `npx eslint public/admin/tool/mulib/js/esm`,

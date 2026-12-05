@@ -23,7 +23,7 @@ use core\exception\moodle_exception;
 use core\param;
 use core\router\require_login;
 use core\router\route;
-use core\router\scope\unscoped_resource;
+use core\router\scope\scopeset;
 use core\router\schema\objects\array_of_strings;
 use core\router\schema\objects\scalar_type;
 use core\router\schema\objects\schema_object;
@@ -33,6 +33,7 @@ use core\router\schema\response\payload_response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use tool_mulib\muform\tagarea\base;
+use tool_mulib\local\router\internal_scope;
 
 /**
  * Suggestion endpoint of all tags elements.
@@ -74,7 +75,7 @@ class tags {
         ),
         requirelogin: new require_login(requirelogin: true, autologinguest: false),
     )]
-    #[unscoped_resource]
+    #[scopeset(new internal_scope())]
     public function search(ServerRequestInterface $request, ResponseInterface $response): payload_response {
         // Browser only endpoint, requests authenticated with OAuth2 tokens or API keys have no session.
         if (!\core\session\manager::is_session_active() && !(defined('PHPUNIT_TEST') && PHPUNIT_TEST)) {
