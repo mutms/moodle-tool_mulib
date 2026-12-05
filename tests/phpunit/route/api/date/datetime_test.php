@@ -51,7 +51,7 @@ final class datetime_test extends route_testcase {
         $response = $this->process_api_request(
             'POST',
             '/date/datetime',
-            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json'],
+            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );
         $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
@@ -117,7 +117,7 @@ final class datetime_test extends route_testcase {
         $response = $this->process_api_request(
             'POST',
             '/date/datetime',
-            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json'],
+            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode(['text' => 'now', 'timezone' => 'Mars/Olympus', 'lang' => 'en'])),
         );
         $this->assertSame(400, $response->getStatusCode());
@@ -125,7 +125,7 @@ final class datetime_test extends route_testcase {
         $response = $this->process_api_request(
             'POST',
             '/date/datetime',
-            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json'],
+            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode(['text' => 'now', 'timezone' => 'UTC', 'lang' => 'xx'])),
         );
         $this->assertSame(400, $response->getStatusCode());
@@ -134,7 +134,7 @@ final class datetime_test extends route_testcase {
             $response = $this->process_api_request(
                 'POST',
                 '/date/datetime',
-                ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json'],
+                ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
                 Utils::streamFor(json_encode(['text' => '26.9.2026', 'timezone' => 'UTC', 'lang' => 'en'] + $default)),
             );
             $this->assertSame(400, $response->getStatusCode(), json_encode($default));

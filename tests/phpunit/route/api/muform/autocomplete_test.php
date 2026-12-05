@@ -52,7 +52,7 @@ final class autocomplete_test extends route_testcase {
         return $this->process_api_request(
             'POST',
             '/muform/autocomplete',
-            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json'],
+            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );
     }

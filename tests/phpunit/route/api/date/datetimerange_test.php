@@ -52,7 +52,7 @@ final class datetimerange_test extends route_testcase {
         $response = $this->process_api_request(
             'POST',
             '/date/datetimerange',
-            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json'],
+            ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );
         $this->assertSame($status, $response->getStatusCode(), (string)$response->getBody());
