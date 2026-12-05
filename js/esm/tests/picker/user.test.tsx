@@ -175,7 +175,7 @@ beforeEach(() => {
     lookups = [];
     performPost.mockImplementation(async(component: string, action: string, {body}: {body: Record<string, unknown>}) => {
         expect(component).toBe('tool_mulib');
-        if (action === 'muform/autocomplete') {
+        if (action === 'webui/muform/autocomplete') {
             lookups.push(body);
             const query = String(body.query);
             if (query === 'many') {
@@ -185,7 +185,7 @@ beforeEach(() => {
                 .filter((item) => item.label.includes(query));
             return {json: async() => ({list, overflow: false, maxitems: 50})};
         }
-        expect(action).toBe('picker/user/search');
+        expect(action).toBe('webui/picker/user/search');
         bodies.push(body);
         return {json: async() => answer(body)};
     });

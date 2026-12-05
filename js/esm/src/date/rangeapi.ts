@@ -63,7 +63,7 @@ export async function normaliseRange(input: HTMLInputElement, text: string): Pro
         if (duration > 0) {
             body.defaultduration = duration;
         }
-        const response = await Fetch.performPost('tool_mulib', 'date/datetimerange', {body});
+        const response = await Fetch.performPost('tool_mulib', 'webui/date/datetimerange', {body});
         const answer = await response.json() as RangeAnswer;
         if (answer.valid) {
             input.dataset.muformDatetimerangeStart = answer.start === null ? '' : String(answer.start);

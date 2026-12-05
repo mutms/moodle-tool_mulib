@@ -172,7 +172,7 @@ beforeEach(() => {
     bodies = [];
     performPost.mockImplementation(async(component: string, action: string, {body}: {body: object}) => {
         expect(component).toBe('tool_mulib');
-        expect(action).toBe('date/datetime');
+        expect(action).toBe('webui/date/datetime');
         bodies.push(body);
         const answer = answers.shift() ?? {valid: false, text: '', timestamp: null, components: null, timezone: 'Europe/Prague'};
         return {json: async() => answer};

@@ -24,8 +24,8 @@ use core\context\system;
 use core\di;
 use core\tests\router\route_testcase;
 use GuzzleHttp\Psr7\Utils;
-use tool_mulib\local\router\internal_scope;
-use tool_mulib\route\api\picker\cohort;
+use tool_mulib\local\router\webui_scope;
+use tool_mulib\route\api\webui\picker\cohort;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -36,19 +36,19 @@ use PHPUnit\Framework\Attributes\Group;
  * @copyright   2026 Petr Skoda
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversClass(internal_scope::class)]
+#[CoversClass(webui_scope::class)]
 #[Group('MuTMS')]
-final class internal_scope_test extends route_testcase {
+final class webui_scope_test extends route_testcase {
     public function test_scope(): void {
-        $this->assertSame('tool_mulib:internal', internal_scope::get_identifier());
-        $this->assertNotEmpty(internal_scope::get_summary());
-        $this->assertNotEmpty(internal_scope::get_description());
+        $this->assertSame('tool_mulib:webui', webui_scope::get_identifier());
+        $this->assertNotEmpty(webui_scope::get_summary());
+        $this->assertNotEmpty(webui_scope::get_description());
 
         // Tokens can be granted only scopes from the scope map.
         $map = di::get(\core\router\scope\util::class)->get_scope_map();
         $this->assertNotEmpty($map);
-        $this->assertArrayNotHasKey('tool_mulib:internal', $map);
-        $this->assertNotContains(internal_scope::class, $map);
+        $this->assertArrayNotHasKey('tool_mulib:webui', $map);
+        $this->assertNotContains(webui_scope::class, $map);
     }
 
     public function test_route(): void {
@@ -62,13 +62,13 @@ final class internal_scope_test extends route_testcase {
             'exclude' => [],
         ];
 
-        // Any token is rejected, the internal scope cannot be granted.
+        // Any token is rejected, the webui scope cannot be granted.
         $repository = di::get(api_token_repository::class);
         $token = $repository->create_token('Test', 'correctsecret', $admin->id, ['core_user:user:read']);
         $bearer = rtrim(token_manager::TOKEN_PREFIX . base64_encode("{$token->get_id()}/correctsecret"), '=');
         $response = $this->process_api_request(
             'POST',
-            '/picker/cohort/search',
+            '/webui/picker/cohort/search',
             ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'Authorization' => "Bearer {$bearer}"],
             Utils::streamFor(json_encode($body)),
         );
@@ -79,7 +79,7 @@ final class internal_scope_test extends route_testcase {
         $this->setUser($admin);
         $response = $this->process_api_request(
             'POST',
-            '/picker/cohort/search',
+            '/webui/picker/cohort/search',
             ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );

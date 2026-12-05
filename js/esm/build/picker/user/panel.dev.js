@@ -45,7 +45,7 @@ function Panel({ source, multiple, selected, strings, onPick, onClose }) {
         body.filters = filterValues;
       }
       try {
-        const response = await Fetch.performPost("tool_mulib", "picker/user/search", { body });
+        const response = await Fetch.performPost("tool_mulib", "webui/picker/user/search", { body });
         const data = await response.json();
         if (id === request.current) {
           setAnswer(data);

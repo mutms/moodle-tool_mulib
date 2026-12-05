@@ -154,7 +154,7 @@ export default function TagsPicker(
         const timer = setTimeout(async() => {
             const body = {area: area.class, args: area.args, query, exclude: tags.map((tag) => tag.name)};
             try {
-                const response = await Fetch.performPost('tool_mulib', 'muform/tags', {body});
+                const response = await Fetch.performPost('tool_mulib', 'webui/muform/tags', {body});
                 const answer = await response.json() as Answer;
                 if (answer.overflow || answer.list === null) {
                     setResults({kind: 'overflow'});

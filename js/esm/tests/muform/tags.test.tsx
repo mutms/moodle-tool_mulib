@@ -121,7 +121,7 @@ beforeEach(() => {
     answers = [];
     performPost.mockImplementation(async(component: string, action: string) => {
         expect(component).toBe('tool_mulib');
-        expect(action).toBe('muform/tags');
+        expect(action).toBe('webui/muform/tags');
         const answer = answers.shift() ?? {list: [], overflow: false, maxitems: 50};
         return {json: async() => answer};
     });

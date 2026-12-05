@@ -20,7 +20,7 @@ Shared APIs used by all MuTMS plugins:
 * **[muform](docs/muform.md)** – forms library replacing moodleform: server-side validation and rendering,
   native dialogs, autocomplete, tags, custom fields, wizards and Behat steps
 * **[Dates](docs/date.md)** – date and time typed in the user's format, with a calendar and time panel
-* **[REST routes](docs/rest.md)** – internal endpoints for the plugins' own JavaScript, and which parts of
+* **[REST routes](docs/rest.md)** – web UI endpoints for the plugins' own JavaScript, and which parts of
   Moodle's REST style guide MuTMS ignores on purpose
 * **[Pickers](docs/picker.md)** – panels over the right half of the screen for picking users, cohorts and other
   values with columns, filters and paging, used by forms and reports

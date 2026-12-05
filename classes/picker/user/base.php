@@ -36,7 +36,7 @@ use tool_mulib\muform\util\autocomplete\user_trait;
  * users are hidden until the "Active" filter is removed.
  *
  * Sources live in <component>\picker\user\ namespaces, the endpoint
- * tool_mulib\route\api\picker\user creates them again from get_args(),
+ * tool_mulib\route\api\webui\picker\user creates them again from get_args(),
  * so the constructor must do the access control.
  *
  * @package     tool_mulib

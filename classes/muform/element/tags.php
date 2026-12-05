@@ -183,7 +183,7 @@ final class tags extends element {
         }
         $showstandard = $this->area->get_showstandard();
         $context['enabled'] = $this->enabled;
-        $context['url'] = util::get_path_for_callable([\tool_mulib\route\api\muform\tags::class, 'search'])->out(false);
+        $context['url'] = util::get_path_for_callable([\tool_mulib\route\api\webui\muform\tags::class, 'search'])->out(false);
         $area = ['class' => get_class($this->area), 'args' => $this->area->get_args()];
         $context['areajson'] = json_encode($area, JSON_UNESCAPED_SLASHES);
         $context['suggest'] = ($showstandard != core_tag_tag::HIDE_STANDARD);

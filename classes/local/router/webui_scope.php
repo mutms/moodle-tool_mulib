@@ -23,19 +23,19 @@ use core\router\scope\identifier_attribute;
 use core\router\scope\summary_attribute;
 
 /**
- * Scope of internal routes that serve the browser UI of MuTMS plugins.
+ * Scope of routes that serve the web UI of MuTMS plugins, required by all routes in
+ * <component>\route\api\webui. The routes are for the plugin's own JavaScript, not a public API.
  *
- * Use #[scopeset(new internal_scope())] instead of #[unscoped_resource] on routes that need
- * the session of a logged-in user. Requests authenticated with the browser session do not check scopes,
- * requests authenticated with access tokens (personal access tokens, OAuth2) are rejected: the class is
- * not in a route\scope namespace, so core never offers the scope and no token can be granted it.
+ * Requests authenticated with the browser session do not check scopes, requests authenticated with
+ * access tokens (personal access tokens, OAuth2) are rejected: the class is not in a route\scope
+ * namespace, so core never offers the scope and no token can be granted it.
  *
  * @package    tool_mulib
  * @copyright  2026 Petr Skoda
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[identifier_attribute('internal')]
-#[summary_attribute('internalscope_summary', 'tool_mulib')]
-#[description_attribute('internalscope_description', 'tool_mulib')]
-final class internal_scope extends \core\router\scope\abstract_scope {
+#[identifier_attribute('webui')]
+#[summary_attribute('webuiscope_summary', 'tool_mulib')]
+#[description_attribute('webuiscope_description', 'tool_mulib')]
+final class webui_scope extends \core\router\scope\abstract_scope {
 }

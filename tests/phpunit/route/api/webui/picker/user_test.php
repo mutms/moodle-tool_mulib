@@ -16,12 +16,12 @@
 
 // phpcs:disable moodle.Files.BoilerplateComment.CommentEndedTooSoon
 
-namespace tool_mulib\phpunit\route\api\picker;
+namespace tool_mulib\phpunit\route\api\webui\picker;
 
 use core\context\system;
 use core\tests\router\route_testcase;
 use GuzzleHttp\Psr7\Utils;
-use tool_mulib\route\api\picker\user;
+use tool_mulib\route\api\webui\picker\user;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -32,7 +32,7 @@ use PHPUnit\Framework\Attributes\Group;
  * @copyright   2026 Petr Skoda
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversClass(\tool_mulib\route\api\picker\user::class)]
+#[CoversClass(\tool_mulib\route\api\webui\picker\user::class)]
 #[Group('MuTMS')]
 final class user_test extends route_testcase {
     #[\Override]
@@ -51,7 +51,7 @@ final class user_test extends route_testcase {
     private function post(array $body): \Psr\Http\Message\ResponseInterface {
         return $this->process_api_request(
             'POST',
-            '/picker/user/search',
+            '/webui/picker/user/search',
             ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );

@@ -159,7 +159,7 @@ beforeEach(() => {
     picked = [];
     performPost.mockImplementation(async(component: string, action: string, {body}: {body: Record<string, unknown>}) => {
         expect(component).toBe('tool_mulib');
-        expect(action).toBe('picker/cohort/search');
+        expect(action).toBe('webui/picker/cohort/search');
         bodies.push(body);
         return {json: async() => answer(body)};
     });

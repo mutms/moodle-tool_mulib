@@ -18,7 +18,6 @@
 
 namespace tool_mulib\picker;
 
-use core\exception\access_denied_exception;
 use core\exception\coding_exception;
 use core\exception\invalid_parameter_exception;
 use core\exception\moodle_exception;
@@ -180,17 +179,14 @@ abstract class base {
     }
 
     /**
-     * Checks of family endpoints before instantiate(): browser session only, no guests, system page context.
+     * Checks of family endpoints before instantiate(): no guests, system page context.
      *
-     * Access control is the login session and the source, not OAuth scopes, so family routes are unscoped;
-     * requests authenticated with OAuth2 tokens or API keys have no session and are refused.
+     * Access control is the login session and the source; family routes are web UI routes with
+     * webui_scope, so requests authenticated with access tokens never get here.
      */
     final public static function require_browser_session(): void {
         global $PAGE;
 
-        if (!\core\session\manager::is_session_active() && !(defined('PHPUNIT_TEST') && PHPUNIT_TEST)) {
-            throw new access_denied_exception('accessdenied', 'admin');
-        }
         if (isguestuser() || !isloggedin()) {
             throw new moodle_exception('noguest');
         }

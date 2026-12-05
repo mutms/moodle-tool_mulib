@@ -16,7 +16,7 @@
 
 // phpcs:disable moodle.Files.BoilerplateComment.CommentEndedTooSoon
 
-namespace tool_mulib\route\api\picker;
+namespace tool_mulib\route\api\webui\picker;
 
 use core\param;
 use core\router\require_login;
@@ -32,7 +32,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use tool_mulib\picker\filter_set;
 use tool_mulib\picker\user\base;
-use tool_mulib\local\router\internal_scope;
+use tool_mulib\local\router\webui_scope;
 
 /**
  * Search endpoint of the users picker family.
@@ -45,6 +45,7 @@ use tool_mulib\local\router\internal_scope;
  * @copyright   2026 Petr Skoda
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[route(path: '/webui')]
 class user {
     /**
      * One page of users offered by a source.
@@ -76,7 +77,7 @@ class user {
         ),
         requirelogin: new require_login(requirelogin: true, autologinguest: false),
     )]
-    #[scopeset(new internal_scope())]
+    #[scopeset(new webui_scope())]
     public function search(ServerRequestInterface $request, ResponseInterface $response): payload_response {
         base::require_browser_session();
         $body = (array)$request->getParsedBody();

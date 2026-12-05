@@ -121,7 +121,7 @@ function Picker(props) {
     const timer = setTimeout(async () => {
       const body = { source: source.class, args: source.args, query };
       try {
-        const response = await Fetch.performPost("tool_mulib", "muform/autocomplete", { body });
+        const response = await Fetch.performPost("tool_mulib", "webui/muform/autocomplete", { body });
         const answer = await response.json();
         if (answer.overflow || answer.list === null) {
           setResults({ kind: "overflow" });

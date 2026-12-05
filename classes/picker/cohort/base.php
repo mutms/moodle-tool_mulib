@@ -33,7 +33,7 @@ use tool_mulib\local\sql;
  * cohorts of other tenants are not. Values are cohort ids.
  *
  * Sources live in <component>\picker\cohort\ namespaces, the endpoint
- * tool_mulib\route\api\picker\cohort creates them again from get_args(),
+ * tool_mulib\route\api\webui\picker\cohort creates them again from get_args(),
  * so the constructor must do the access control.
  *
  * @package     tool_mulib

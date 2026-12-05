@@ -130,7 +130,8 @@ final class autocomplete extends element {
         if ($this->value !== null) {
             $selected[] = ['value' => $this->value, 'label' => $this->valuelabel, 'error' => $this->valueerror];
         }
-        $context['url'] = util::get_path_for_callable([\tool_mulib\route\api\muform\autocomplete::class, 'search'])->out(false);
+        $route = [\tool_mulib\route\api\webui\muform\autocomplete::class, 'search'];
+        $context['url'] = util::get_path_for_callable($route)->out(false);
         $source = ['class' => get_class($this->source), 'args' => $this->source->get_args()];
         $context['sourcejson'] = json_encode($source, JSON_UNESCAPED_SLASHES);
         $context['selected'] = $selected;

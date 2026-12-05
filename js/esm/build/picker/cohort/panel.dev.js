@@ -39,7 +39,7 @@ function Panel({ source, multiple, selected, strings, onPick, onClose }) {
       let data = { nodes: [], cohorts: [], total: 0, overflow: false };
       let failed = false;
       try {
-        const response = await Fetch.performPost("tool_mulib", "picker/cohort/search", { body });
+        const response = await Fetch.performPost("tool_mulib", "webui/picker/cohort/search", { body });
         data = await response.json();
       } catch {
         failed = true;

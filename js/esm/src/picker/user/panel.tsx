@@ -118,7 +118,7 @@ export default function Panel({source, multiple, selected, strings, onPick, onCl
                 body.filters = filterValues;
             }
             try {
-                const response = await Fetch.performPost('tool_mulib', 'picker/user/search', {body});
+                const response = await Fetch.performPost('tool_mulib', 'webui/picker/user/search', {body});
                 const data = await response.json() as Answer;
                 if (id === request.current) {
                     setAnswer(data);

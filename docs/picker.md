@@ -60,7 +60,8 @@ label is rejected on submit, which is how permissions are enforced. `are_allowed
 tells if all the values may be selected; forms use it in `validation()` to check values again with a source
 created from submitted data, for example for a newly selected category.
 
-Family endpoints recreate the source from the class name and arguments sent by the browser. Call
+Family endpoints are web UI routes in `<component>\route\api\webui\picker` (see [REST routes](rest.md)) that recreate
+the source from the class name and arguments sent by the browser. Call
 `base::require_browser_session()` first, then `instantiate()` on the family base: it accepts only
 instantiable subclasses of that base with scalar arguments, living in the namespace of the family base
 below any installed component (`tool_x\picker\category\base` accepts `tool_y\picker\category\abc`).
@@ -121,7 +122,7 @@ which stored values stay valid (the candidates by default), and `allow_suspended
 suspended users when it returns false. `get_current_userids()` lists users of the edited item that
 stay valid as the current value whatever the candidates, selected and tenant rules say, for example
 the current supervisor of an edited relation; the search does not offer them. `site_users` offers all users of a context to users with
-`moodle/user:viewalldetails`. The search endpoint is `tool_mulib\route\api\picker\user`.
+`moodle/user:viewalldetails`. The search endpoint is `tool_mulib\route\api\webui\picker\user`.
 In Behat, table values are user ids, full names or identity field values such as emails; the filters are
 removed before a user is looked up, so suspended users are found too.
 
@@ -233,5 +234,5 @@ already used by the edited item, they stay valid as the current value; `get_excl
 that must never be picked, for example the edited cohort itself; `get_restriction_sql()` adds a condition cohorts
 must match to be picked (aliases `ch` for the cohort and `ctx` for its context), current cohorts are not affected.
 `context_cohorts` offers all cohorts the user may use for an item in a context. The search endpoint is
-`tool_mulib\route\api\picker\cohort`.
+`tool_mulib\route\api\webui\picker\cohort`.
 In Behat, table values are cohort names, ID numbers or ids.

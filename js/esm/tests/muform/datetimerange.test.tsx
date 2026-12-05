@@ -175,7 +175,7 @@ beforeEach(() => {
     window.sessionStorage.clear();
     performPost.mockImplementation(async(component: string, action: string, {body}: {body: object}) => {
         expect(component).toBe('tool_mulib');
-        expect(action).toBe('date/datetimerange');
+        expect(action).toBe('webui/date/datetimerange');
         bodies.push(body);
         const answer = answers.shift() ?? {valid: false, text: '', start: null, end: null, hint: '', timezone: 'Europe/Prague'};
         return {json: async() => answer};

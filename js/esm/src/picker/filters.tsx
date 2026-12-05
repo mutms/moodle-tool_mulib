@@ -129,7 +129,7 @@ function AutocompleteEditor({filter, strings, onValue}: EditorProps) {
             const body = {source: filter.source?.class ?? '', args: filter.source?.args ?? [], query, exclude: []};
             let data: AutocompleteAnswer = {list: [], overflow: false};
             try {
-                const response = await Fetch.performPost('tool_mulib', 'muform/autocomplete', {body});
+                const response = await Fetch.performPost('tool_mulib', 'webui/muform/autocomplete', {body});
                 data = await response.json() as AutocompleteAnswer;
             } catch {
                 // Nothing can be offered.

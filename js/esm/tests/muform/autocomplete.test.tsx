@@ -112,7 +112,7 @@ beforeEach(() => {
     bodies = [];
     performPost.mockImplementation(async(component: string, action: string, {body}: {body: object}) => {
         expect(component).toBe('tool_mulib');
-        expect(action).toBe('muform/autocomplete');
+        expect(action).toBe('webui/muform/autocomplete');
         bodies.push(body);
         const answer = answers.shift() ?? {list: [], overflow: false, maxitems: 50};
         return {json: async() => answer};

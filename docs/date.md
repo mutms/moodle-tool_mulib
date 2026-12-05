@@ -18,7 +18,7 @@ parts and returns text, which goes through the same server normalisation as type
 - Interval and duration helpers used by the `duration` and `dateinterval` elements.
 
 Everything is explicit (timezone, language), so the stateless endpoints `/date/datetime` and
-`/date/datetimerange` (`tool_mulib\route\api\date\*`) can use it without a session.
+`/date/datetimerange` (`tool_mulib\route\api\webui\date\*`) can use it without a session.
 
 ## JavaScript
 

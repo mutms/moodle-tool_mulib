@@ -97,7 +97,7 @@ final class autocomplete_test extends muform_testcase {
         $html = $this->render($form);
         $suffix = $form->get_idsuffix();
         $this->assertStringContainsString('data-muform-autocomplete-url="', $html);
-        $this->assertStringContainsString('/tool_mulib/muform/autocomplete"', $html);
+        $this->assertStringContainsString('/tool_mulib/webui/muform/autocomplete"', $html);
         $this->assertStringContainsString(
             'data-muform-autocomplete-source="{&quot;class&quot;:&quot;tool_mulib\\\\phpunit\\\\muform'
             . '\\\\fixtures\\\\fake_source&quot;,&quot;args&quot;:[&quot;&quot;]}"',

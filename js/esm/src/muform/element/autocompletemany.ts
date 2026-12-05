@@ -169,7 +169,7 @@ export default class extends NativeElement {
         this.unmountPicker = mountReactApp(container, ManyPicker, {
             search: async(query: string, exclude: string[]): Promise<SearchAnswer> => {
                 const body = {source: source.class, args: source.args, query, exclude};
-                const response = await Fetch.performPost('tool_mulib', 'muform/autocomplete', {body});
+                const response = await Fetch.performPost('tool_mulib', 'webui/muform/autocomplete', {body});
                 return await response.json() as SearchAnswer;
             },
             initial: this.selected,

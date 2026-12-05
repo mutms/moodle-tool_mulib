@@ -99,7 +99,7 @@ final class autocompletemany_test extends muform_testcase {
         $form = new simple_form($this->get_url(), ['members' => 'b,a']);
         $html = $this->render($form);
         $suffix = $form->get_idsuffix();
-        $this->assertStringContainsString('/tool_mulib/muform/autocomplete"', $html);
+        $this->assertStringContainsString('/tool_mulib/webui/muform/autocomplete"', $html);
         $this->assertStringContainsString('fake_sources&quot;,&quot;args&quot;:[&quot;&quot;]}"', $html);
         $this->assertStringContainsString('id="id_members' . $suffix . '" name="members" value="b,a"', $html);
         $this->assertStringContainsString('placeholder="Search..."', $html);

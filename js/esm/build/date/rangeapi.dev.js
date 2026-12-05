@@ -25,7 +25,7 @@ async function normaliseRange(input, text) {
     if (duration > 0) {
       body.defaultduration = duration;
     }
-    const response = await Fetch.performPost("tool_mulib", "date/datetimerange", { body });
+    const response = await Fetch.performPost("tool_mulib", "webui/date/datetimerange", { body });
     const answer = await response.json();
     if (answer.valid) {
       input.dataset.muformDatetimerangeStart = answer.start === null ? "" : String(answer.start);

@@ -22,6 +22,7 @@ namespace tool_mulib\phpunit\route;
 use core\router\route;
 use core\router\scope\unscoped_resource;
 use core\router\util;
+use tool_mulib\local\router\webui_scope;
 use tool_mulib\local\mulib;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,8 +31,10 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Scope declarations of REST routes in all MuTMS plugins.
  *
- * A route with #[unscoped_resource] accepts access tokens with any scope, so routes that use
- * the session of the user must declare #[scopeset(new internal_scope())] instead, see docs/rest.md.
+ * Routes in <component>\route\api\webui serve the plugin's own JavaScript and require only
+ * #[scopeset(new webui_scope())], which no access token can be granted. Other routes are public API
+ * with real scopes; #[unscoped_resource] there must not use the session, because it accepts tokens
+ * with any scope. See docs/rest.md.
  *
  * @package     tool_mulib
  * @copyright   2026 Petr Skoda
@@ -41,20 +44,37 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversNothing]
 final class scope_test extends \advanced_testcase {
     /**
-     * Unscoped routes must not use the session.
+     * Web UI routes require exactly the webui scope and the /webui path prefix, other routes never use either.
      *
      * @param string $classname
      * @param string $methodname
      */
     #[DataProvider('route_provider')]
-    public function test_unscoped_routes_are_without_session(string $classname, string $methodname): void {
-        $method = new \ReflectionMethod($classname, $methodname);
-        if (!$method->getAttributes(unscoped_resource::class)) {
-            $this->assertNotEmpty(util::get_all_required_scopes_for_method([$classname, $methodname]));
+    public function test_route_scopes(string $classname, string $methodname): void {
+        $name = "{$classname}::{$methodname}()";
+        $scopesets = util::get_all_required_scopes_for_method([$classname, $methodname]);
+        $path = util::get_route_instance_for_method([$classname, $methodname])->get_path();
+        $identifiers = array_map(
+            fn($scopeset): array => array_map(fn($scope): string => $scope->get_identifier(), $scopeset->requiredscopes),
+            $scopesets,
+        );
+
+        if (str_contains($classname, '\\route\\api\\webui\\')) {
+            $this->assertSame([[webui_scope::get_identifier()]], $identifiers, "Use only #[scopeset(new webui_scope())] in $name");
+            $this->assertStringStartsWith('/webui/', $path, "Add #[route(path: '/webui')] to $classname");
             return;
         }
-        $route = util::get_route_instance_for_method([$classname, $methodname]);
-        $this->assertFalse($route->cookies, "Use #[scopeset(new internal_scope())] in {$classname}::{$methodname}()");
+
+        $this->assertStringStartsNotWith('/webui/', $path, "Move $name to route\\api\\webui");
+        foreach ($identifiers as $scopeset) {
+            $this->assertNotContains(webui_scope::get_identifier(), $scopeset, "Move $name to route\\api\\webui");
+        }
+        if ((new \ReflectionMethod($classname, $methodname))->getAttributes(unscoped_resource::class)) {
+            $route = util::get_route_instance_for_method([$classname, $methodname]);
+            $this->assertFalse($route->cookies, "Unscoped $name must not use the session");
+        } else {
+            $this->assertNotEmpty($scopesets, "Declare scopes of $name");
+        }
     }
 
     public function test_routes_are_discovered(): void {

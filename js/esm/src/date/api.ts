@@ -74,7 +74,7 @@ export async function normaliseText(text: string, settings: DateTimeSettings): P
             defaulthour: settings.defaultHour,
             defaultminute: settings.defaultMinute,
         };
-        const response = await Fetch.performPost('tool_mulib', 'date/datetime', {body});
+        const response = await Fetch.performPost('tool_mulib', 'webui/date/datetime', {body});
         return await response.json() as Answer;
     } finally {
         pending.resolve();

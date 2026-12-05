@@ -16,14 +16,14 @@
 
 // phpcs:disable moodle.Files.BoilerplateComment.CommentEndedTooSoon
 
-namespace tool_mulib\phpunit\route\api\muform;
+namespace tool_mulib\phpunit\route\api\webui\muform;
 
 use core\tests\router\route_testcase;
 use core_tag_area;
 use core_tag_tag;
 use GuzzleHttp\Psr7\Utils;
 use tool_mulib\muform\tagarea\course;
-use tool_mulib\route\api\muform\tags;
+use tool_mulib\route\api\webui\muform\tags;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -34,7 +34,7 @@ use PHPUnit\Framework\Attributes\Group;
  * @copyright   2026 Petr Skoda
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversClass(\tool_mulib\route\api\muform\tags::class)]
+#[CoversClass(\tool_mulib\route\api\webui\muform\tags::class)]
 #[CoversClass(\tool_mulib\muform\tagarea\base::class)]
 #[CoversClass(\tool_mulib\muform\tagarea\course::class)]
 #[Group('MuTMS')]
@@ -55,7 +55,7 @@ final class tags_test extends route_testcase {
     private function post(array $body): \Psr\Http\Message\ResponseInterface {
         return $this->process_api_request(
             'POST',
-            '/muform/tags',
+            '/webui/muform/tags',
             ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );

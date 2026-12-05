@@ -16,30 +16,30 @@
 
 // phpcs:disable moodle.Files.BoilerplateComment.CommentEndedTooSoon
 
-namespace tool_mulib\phpunit\route\api\muform;
+namespace tool_mulib\phpunit\route\api\webui\picker;
 
 use core\context\system;
 use core\tests\router\route_testcase;
 use GuzzleHttp\Psr7\Utils;
-use tool_mulib\route\api\muform\autocomplete;
+use tool_mulib\route\api\webui\picker\cohort;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Single value autocomplete endpoint tests.
+ * Cohorts picker endpoint tests.
  *
  * @package     tool_mulib
  * @copyright   2026 Petr Skoda
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversClass(\tool_mulib\route\api\muform\autocomplete::class)]
+#[CoversClass(\tool_mulib\route\api\webui\picker\cohort::class)]
 #[Group('MuTMS')]
-final class autocomplete_test extends route_testcase {
+final class cohort_test extends route_testcase {
     #[\Override]
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-        $this->add_class_routes_to_route_loader(autocomplete::class);
+        $this->add_class_routes_to_route_loader(cohort::class);
     }
 
     /**
@@ -51,7 +51,7 @@ final class autocomplete_test extends route_testcase {
     private function post(array $body): \Psr\Http\Message\ResponseInterface {
         return $this->process_api_request(
             'POST',
-            '/muform/autocomplete',
+            '/webui/picker/cohort/search',
             ['HTTP_ACCEPT' => 'application/json', 'Content-Type' => 'application/json', 'X-Moodle-Sesskey' => sesskey()],
             Utils::streamFor(json_encode($body)),
         );
@@ -60,72 +60,61 @@ final class autocomplete_test extends route_testcase {
     public function test_search(): void {
         $this->setAdminUser();
         $generator = $this->getDataGenerator();
-        $u1 = $generator->create_user(['firstname' => 'Anna', 'lastname' => 'Zeta']);
-        $u2 = $generator->create_user(['firstname' => 'Bert', 'lastname' => 'Zeta']);
+        $category = $generator->create_category(['name' => 'Faculty']);
+        $catcontext = \core\context\coursecat::instance($category->id);
+        $c1 = $generator->create_cohort(['name' => 'Zeta one', 'idnumber' => 'Z1']);
+        $c2 = $generator->create_cohort(['name' => 'Zeta two', 'contextid' => $catcontext->id]);
         $syscontext = system::instance();
 
         $response = $this->post([
-            'source' => \tool_mulib\muform\autocomplete\site_users::class,
-            'args' => [$syscontext->id],
-            'query' => 'Bert',
-        ]);
-        $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
-        $payload = json_decode((string)$response->getBody(), true);
-        $this->assertFalse($payload['overflow']);
-        $this->assertSame(50, $payload['maxitems']);
-        $this->assertCount(1, $payload['list']);
-        $this->assertSame((string)$u2->id, $payload['list'][0]['value']);
-        $this->assertStringContainsString('Bert Zeta', $payload['list'][0]['label']);
-
-        // Selected values of autocompletemany elements are not offered again.
-        $response = $this->post([
-            'source' => \tool_mulib\muform\autocomplete\site_users::class,
+            'source' => \tool_mulib\picker\cohort\context_cohorts::class,
             'args' => [$syscontext->id],
             'query' => 'Zeta',
-            'exclude' => [(string)$u1->id],
+            'exclude' => [$c1->id],
         ]);
         $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
         $payload = json_decode((string)$response->getBody(), true);
-        $this->assertSame([(string)$u2->id], array_column($payload['list'], 'value'));
+        $this->assertSame(1, $payload['total']);
+        $this->assertFalse($payload['overflow']);
+        $this->assertSame(['System', 'Faculty'], array_column($payload['nodes'], 'name'));
+        $this->assertSame((int)$c2->id, $payload['cohorts'][0]['id']);
+        $this->assertSame('Zeta two', $payload['cohorts'][0]['name']);
+        $this->assertSame((int)$catcontext->id, $payload['cohorts'][0]['nodeid']);
+
+        $response = $this->post([
+            'source' => \tool_mulib\picker\cohort\context_cohorts::class,
+            'args' => [$syscontext->id],
+            'query' => 'z1',
+        ]);
+        $payload = json_decode((string)$response->getBody(), true);
+        $this->assertSame([(int)$c1->id], array_column($payload['cohorts'], 'id'));
     }
 
     public function test_bad_sources(): void {
         $this->setAdminUser();
         $bad = [
-            // The removed namespace of the old multiple values sources.
-            'tool_mulib\\muform\\autocompletemany\\site_users',
             'tool_mulib\\picker\\user\\site_users',
-            'tool_mulib\\muform\\autocomplete\\base',
-            'tool_mulib\\muform\\autocomplete\\missing',
-            'tool_nope\\muform\\autocomplete\\site_users',
-            'tool_mulib\\muform\\element\\text',
+            'tool_mulib\\picker\\cohort\\base',
+            'tool_mulib\\picker\\cohort\\missing',
+            'tool_nope\\picker\\cohort\\context_cohorts',
             '',
         ];
         foreach ($bad as $source) {
             $response = $this->post(['source' => $source, 'args' => [1], 'query' => '']);
             $this->assertSame(400, $response->getStatusCode(), $source);
         }
-        $response = $this->post([
-            'source' => \tool_mulib\muform\autocomplete\site_users::class,
-            'args' => [[1]],
-            'query' => '',
-        ]);
-        $this->assertNotSame(200, $response->getStatusCode());
     }
 
     public function test_access(): void {
         $syscontext = system::instance();
-        $body = ['source' => \tool_mulib\muform\autocomplete\site_users::class, 'args' => [$syscontext->id], 'query' => ''];
+        $body = ['source' => \tool_mulib\picker\cohort\context_cohorts::class, 'args' => [$syscontext->id], 'query' => ''];
 
         $this->setUser(null);
         $this->assertNotSame(200, $this->post($body)->getStatusCode());
-
         $this->setGuestUser();
         $this->assertNotSame(200, $this->post($body)->getStatusCode());
 
         $this->setUser($this->getDataGenerator()->create_user());
-        $response = $this->post($body);
-        $this->assertNotSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('View user full information', (string)$response->getBody());
+        $this->assertSame(200, $this->post($body)->getStatusCode());
     }
 }

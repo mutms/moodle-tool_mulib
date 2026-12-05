@@ -16,12 +16,12 @@
 
 // phpcs:disable moodle.Files.BoilerplateComment.CommentEndedTooSoon
 
-namespace tool_mulib\route\api\date;
+namespace tool_mulib\route\api\webui\date;
 
 use core\exception\invalid_parameter_exception;
 use core\param;
 use core\router\route;
-use core\router\scope\unscoped_resource;
+use core\router\scope\scopeset;
 use core\router\schema\objects\scalar_type;
 use core\router\schema\objects\schema_object;
 use core\router\schema\request_body;
@@ -30,6 +30,7 @@ use core\router\schema\response\payload_response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use tool_mulib\local\date_util;
+use tool_mulib\local\router\webui_scope;
 
 /**
  * Normalisation of date and time text typed into datetime elements and date inputs.
@@ -42,6 +43,7 @@ use tool_mulib\local\date_util;
  * @copyright   2026 Petr Skoda
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[route(path: '/webui')]
 class datetime {
     /**
      * Parse text and describe the result.
@@ -74,7 +76,7 @@ class datetime {
             ),
         ),
     )]
-    #[unscoped_resource]
+    #[scopeset(new webui_scope())]
     public function normalise(
         ServerRequestInterface $request,
         ResponseInterface $response,

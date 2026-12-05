@@ -138,7 +138,7 @@ class autocompletemany_default extends NativeElement {
     this.unmountPicker = mountReactApp(container, ManyPicker, {
       search: /* @__PURE__ */ __name(async (query, exclude) => {
         const body = { source: source.class, args: source.args, query, exclude };
-        const response = await Fetch.performPost("tool_mulib", "muform/autocomplete", { body });
+        const response = await Fetch.performPost("tool_mulib", "webui/muform/autocomplete", { body });
         return await response.json();
       }, "search"),
       initial: this.selected,
