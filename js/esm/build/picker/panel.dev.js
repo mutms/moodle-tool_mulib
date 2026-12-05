@@ -10,6 +10,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @module     tool_mulib/picker/panel
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import Pending from "@moodle/lms/core/pending";
 const PANEL_CLASS = "tool_mulib-picker-panel";
 const openPanel = /* @__PURE__ */ __name((options) => {
   const dialog = document.createElement("dialog");
@@ -17,17 +18,27 @@ const openPanel = /* @__PURE__ */ __name((options) => {
   dialog.setAttribute("aria-label", options.label);
   document.body.append(dialog);
   let unmount = null;
+  let pending = null;
+  const close = /* @__PURE__ */ __name(() => {
+    pending ??= new Pending("tool_mulib/picker:close");
+    dialog.close();
+  }, "close");
+  dialog.addEventListener("cancel", () => {
+    pending ??= new Pending("tool_mulib/picker:close");
+  });
   dialog.addEventListener("close", () => {
     unmount?.();
     dialog.remove();
     options.onClosed?.();
+    pending?.resolve();
+    pending = null;
   });
   dialog.addEventListener("mousedown", (event) => {
     if (event.target === dialog) {
-      dialog.close();
+      close();
     }
   });
-  unmount = options.mount(dialog, () => dialog.close());
+  unmount = options.mount(dialog, close);
   dialog.showModal();
   return dialog;
 }, "openPanel");

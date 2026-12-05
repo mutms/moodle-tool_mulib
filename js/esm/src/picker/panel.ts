@@ -24,6 +24,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import Pending from '@moodle/lms/core/pending';
+
 /** Source of a picker, the family endpoints create it again from the class name and arguments. */
 export interface PickerSource {
     class: string;
@@ -79,18 +81,29 @@ export const openPanel = (options: PanelOptions): HTMLDialogElement => {
     document.body.append(dialog);
 
     let unmount: (() => void) | null = null;
+    // The close event comes asynchronously after Escape or close(), tests wait until the panel is removed.
+    let pending: Pending | null = null;
+    const close = (): void => {
+        pending ??= new Pending('tool_mulib/picker:close');
+        dialog.close();
+    };
+    dialog.addEventListener('cancel', () => {
+        pending ??= new Pending('tool_mulib/picker:close');
+    });
     dialog.addEventListener('close', () => {
         unmount?.();
         dialog.remove();
         options.onClosed?.();
+        pending?.resolve();
+        pending = null;
     });
     // A press on the backdrop closes the panel, presses inside never reach the dialog element itself.
     dialog.addEventListener('mousedown', (event) => {
         if (event.target === dialog) {
-            dialog.close();
+            close();
         }
     });
-    unmount = options.mount(dialog, () => dialog.close());
+    unmount = options.mount(dialog, close);
     dialog.showModal();
     return dialog;
 };
