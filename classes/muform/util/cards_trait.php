@@ -55,14 +55,15 @@ trait cards_trait {
      * Set maximum number of card columns.
      *
      * Cards are shown in two columns when the element is at least 32rem wide and in three columns
-     * from 50rem, use 1 or 2 when long descriptions do not read well side by side.
+     * from 50rem, use 1 or 2 when long descriptions do not read well side by side, 4 for short cards
+     * that fit four columns from 50rem (e.g. numbers).
      *
-     * @param int $columns 1, 2 or 3
+     * @param int $columns 1, 2, 3 or 4
      * @return static
      */
     public function set_max_columns(int $columns): static {
-        if ($columns < 1 || $columns > 3) {
-            throw new coding_exception('Card columns must be 1, 2 or 3');
+        if ($columns < 1 || $columns > 4) {
+            throw new coding_exception('Card columns must be 1, 2, 3 or 4');
         }
         $this->maxcolumns = $columns;
         return $this;
@@ -171,6 +172,7 @@ trait cards_trait {
         $context['groups'] = $groups;
         $context['singlecolumn'] = ($this->maxcolumns === 1);
         $context['maxtwocolumns'] = ($this->maxcolumns === 2);
+        $context['maxfourcolumns'] = ($this->maxcolumns === 4);
         $context['maxcolumns'] = $this->maxcolumns;
         $context['mincolumnwidth'] = ($this->maxcolumns > 1 && $this->mincolumnwidth !== null)
             ? rtrim(rtrim(sprintf('%.3F', $this->mincolumnwidth), '0'), '.') : null;

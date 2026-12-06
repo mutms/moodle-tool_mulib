@@ -475,7 +475,7 @@ content, and screen readers read the description as text.
 Cards are shown in two columns when the element is at least 32rem wide and in three columns from
 50rem, such as in full page forms; narrow dialogs keep one column. The layout follows the width of
 the element, not the screen (CSS container query). Use `->set_max_columns(1)` or `(2)` when long
-descriptions do not read well side by side, `->set_min_column_width()` for short cards that fit
+descriptions do not read well side by side, `(4)` for short cards that fit four columns from 50rem, `->set_min_column_width()` for short cards that fit
 more columns in narrow elements too.
 
 `->set_icons(['basic' => 'fa-solid fa-gun', 'special' => 'local_example:type_special'])` gives cards a

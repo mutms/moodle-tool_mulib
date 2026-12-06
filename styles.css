@@ -16,7 +16,7 @@
     gap: 0.5rem;
 }
 /* Columns follow the width of the element (container queries): one in narrow dialogs,
-   two from 32rem, three from 50rem such as in full page forms; see set_max_columns(). */
+   two from 32rem, three (or four) from 50rem such as in full page forms; see set_max_columns(). */
 .muform .muform-cards-container {
     /* stylelint-disable-next-line csstree/validator -- container queries are not known to the validator */
     container-type: inline-size;
@@ -35,8 +35,11 @@
 
 /* stylelint-disable-next-line csstree/validator -- container queries are not known to the validator */
 @container (min-width: 50rem) {
-    .muform .muform-cards:not(.muform-cards-single):not(.muform-cards-max2) {
+    .muform .muform-cards:not(.muform-cards-single):not(.muform-cards-max2):not(.muform-cards-max4) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .muform .muform-cards:not(.muform-cards-single).muform-cards-max4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 /* More columns whenever each fits the minimum width (set_min_column_width()), never more than the maximum. */

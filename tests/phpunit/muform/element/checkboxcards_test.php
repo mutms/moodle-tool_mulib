@@ -136,12 +136,13 @@ final class checkboxcards_test extends muform_testcase {
     public function test_max_columns(): void {
         $element = new checkboxcards('options', 'X', ['addonly' => 'Add only', 'forced' => 'Seed forced']);
         $this->assertSame($element, $element->set_max_columns(2));
-        foreach ([0, 4] as $columns) {
+        $this->assertSame($element, $element->set_max_columns(4));
+        foreach ([0, 5] as $columns) {
             try {
                 $element->set_max_columns($columns);
                 $this->fail('Exception expected');
             } catch (coding_exception $ex) {
-                $this->assertStringContainsString('Card columns must be 1, 2 or 3', $ex->getMessage());
+                $this->assertStringContainsString('Card columns must be 1, 2, 3 or 4', $ex->getMessage());
             }
         }
 
