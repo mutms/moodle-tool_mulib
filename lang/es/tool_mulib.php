@@ -149,6 +149,7 @@ $string['muform_userpicker_title'] = 'Seleccionar usuario';
 $string['muform_userpicker_title_multiple'] = 'Seleccionar usuarios';
 $string['muform_usersuspended'] = 'Usuario suspendido';
 $string['muform_weeks'] = 'semanas';
+$string['muform_wizard_cancelconfirm'] = 'Se descartarán todos los datos introducidos.';
 $string['muform_wizard_draftincomplete'] = 'Complete este paso para guardar el borrador.';
 $string['muform_wizard_expired'] = 'Este asistente ya no está disponible, se finalizó o canceló.';
 $string['muform_wizard_reset'] = 'Empezar de nuevo';

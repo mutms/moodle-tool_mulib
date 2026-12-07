@@ -56,6 +56,9 @@ abstract class button extends element {
     /** @var string|null confirmation question asked in the browser before the button submits */
     private ?string $confirm = null;
 
+    /** @var bool ask only when a value of the form was changed */
+    private bool $confirmifchanged = false;
+
     /** @var string|null icon of icon buttons */
     private ?string $icon = null;
 
@@ -81,10 +84,13 @@ abstract class button extends element {
      * there is no confirmation without JavaScript, the server must not rely on it.
      *
      * @param string|null $message question shown in the confirmation dialog, null means no confirmation
+     * @param bool $ifchanged ask only when a value was changed since the page was loaded (or the form is marked
+     *      as changed, see form::set_changed())
      * @return static
      */
-    public function set_confirm(?string $message): static {
+    public function set_confirm(?string $message, bool $ifchanged = false): static {
         $this->confirm = $message;
+        $this->confirmifchanged = $ifchanged;
         return $this;
     }
 
@@ -115,6 +121,7 @@ abstract class button extends element {
         $context['is_small'] = !empty($this->get_attribute('small'));
         $context['is_novalidate'] = ($this->get_role() !== 'submit');
         $context['confirm'] = $this->confirm === null ? '' : clean_string($this->confirm);
+        $context['is_confirmifchanged'] = $this->confirm !== null && $this->confirmifchanged;
         $context['is_submitifchanged'] = false;
         // Wizard stage navigation in the browser presses the back or continue button of the stage.
         $context['wizardbutton'] = '';

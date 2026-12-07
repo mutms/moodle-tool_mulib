@@ -875,7 +875,8 @@ for example after a failed validation, or after `$form->set_changed(true)`.
 values. The page stores the changed state and marks the stage as changed (`wizard::mark_changed()`),
 so Back validates it; the mark is forgotten when the stage is completed.
 
-Cancel and the final submit delete the row. A page URL with the id of a wizard that no longer
+Cancel and the final submit delete the row. Cancel asks for confirmation in the browser when a stage
+was completed or a value of the current stage was changed (`button::set_confirm()` with `$ifchanged`). A page URL with the id of a wizard that no longer
 exists (finished or cancelled, typically opened with the browser Back button) redirects to
 `get_return_url()` with a warning instead of starting an empty wizard. Every stage has its own URL (requests without the stage
 parameter are redirected), so the browser Back button opens the previous stage. Pages restored by the browser

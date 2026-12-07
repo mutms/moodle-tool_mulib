@@ -149,6 +149,7 @@ $string['muform_userpicker_title'] = 'Nutzer/in auswählen';
 $string['muform_userpicker_title_multiple'] = 'Nutzer/innen auswählen';
 $string['muform_usersuspended'] = 'Gesperrte/r Nutzer/in';
 $string['muform_weeks'] = 'Wochen';
+$string['muform_wizard_cancelconfirm'] = 'Alle eingegebenen Daten werden verworfen.';
 $string['muform_wizard_draftincomplete'] = 'Vervollständigen Sie diesen Schritt, um den Entwurf zu speichern.';
 $string['muform_wizard_expired'] = 'Dieser Assistent ist nicht mehr verfügbar, er wurde abgeschlossen oder abgebrochen.';
 $string['muform_wizard_reset'] = 'Neu beginnen';

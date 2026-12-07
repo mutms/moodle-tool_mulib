@@ -441,6 +441,17 @@ abstract class wizard_page {
             );
         }
 
+        // Cancelling discards the whole wizard, completed stages always and the current stage when it was changed.
+        $completed = false;
+        foreach (array_keys($stages) as $stage) {
+            $completed = $completed || $wizard->is_completed($stage);
+        }
+        foreach ($form->get_elements() as $element) {
+            if ($element instanceof \tool_mulib\muform\element\cancel) {
+                $element->set_confirm(get_string('muform_wizard_cancelconfirm', 'tool_mulib'), !$completed);
+            }
+        }
+
         if ($form->is_cancelled()) {
             $wizard->delete();
             redirect($this->get_return_url());

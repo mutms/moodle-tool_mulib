@@ -145,6 +145,7 @@ $string['muform_userpicker_title'] = 'Výběr uživatele';
 $string['muform_userpicker_title_multiple'] = 'Výběr uživatelů';
 $string['muform_usersuspended'] = 'Pozastavený uživatel';
 $string['muform_weeks'] = 'týdnů';
+$string['muform_wizard_cancelconfirm'] = 'Všechny zadané údaje budou zahozeny.';
 $string['muform_wizard_draftincomplete'] = 'Pro uložení konceptu doplňte tento krok.';
 $string['muform_wizard_expired'] = 'Průvodce už není k dispozici, byl dokončen nebo zrušen.';
 $string['muform_wizard_reset'] = 'Začít znovu';

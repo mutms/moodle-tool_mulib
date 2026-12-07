@@ -149,6 +149,7 @@ $string['muform_userpicker_title'] = 'Sélectionner un utilisateur';
 $string['muform_userpicker_title_multiple'] = 'Sélectionner des utilisateurs';
 $string['muform_usersuspended'] = 'Utilisateur suspendu';
 $string['muform_weeks'] = 'semaines';
+$string['muform_wizard_cancelconfirm'] = 'Toutes les données saisies seront perdues.';
 $string['muform_wizard_draftincomplete'] = 'Complétez cette étape pour enregistrer le brouillon.';
 $string['muform_wizard_expired'] = 'Cet assistant n’est plus disponible, il a été terminé ou annulé.';
 $string['muform_wizard_reset'] = 'Recommencer';

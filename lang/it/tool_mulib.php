@@ -145,6 +145,7 @@ $string['muform_userpicker_title'] = 'Seleziona utente';
 $string['muform_userpicker_title_multiple'] = 'Seleziona utenti';
 $string['muform_usersuspended'] = 'Utente sospeso';
 $string['muform_weeks'] = 'settimane';
+$string['muform_wizard_cancelconfirm'] = 'Tutti i dati inseriti verranno scartati.';
 $string['muform_wizard_draftincomplete'] = 'Completa questo passo per salvare la bozza.';
 $string['muform_wizard_expired'] = 'Questa procedura guidata non è più disponibile, è stata completata o annullata.';
 $string['muform_wizard_reset'] = 'Ricomincia';

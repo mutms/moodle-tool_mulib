@@ -408,12 +408,14 @@ export class MuForm implements FormApi {
             return;
         }
         const submitter = event.submitter as HTMLButtonElement | null;
-        if (submitter?.dataset.muformConfirm) {
+        const confirm = submitter?.dataset.muformConfirm
+            && (submitter.dataset.muformConfirmIfChanged !== '1' || this.changed);
+        if (submitter && confirm) {
             if (submitter.dataset.muformConfirmed === '1') {
                 delete submitter.dataset.muformConfirmed;
             } else {
                 event.preventDefault();
-                this.confirmSubmit(submitter, submitter.dataset.muformConfirm);
+                this.confirmSubmit(submitter, submitter.dataset.muformConfirm!);
                 return;
             }
         }
