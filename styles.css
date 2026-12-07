@@ -723,6 +723,10 @@ body.behat-site dialog.muform-dialog .muform-buttons-sticky {
     border-bottom-right-radius: var(--bs-accordion-inner-border-radius);
     border-bottom-left-radius: var(--bs-accordion-inner-border-radius);
 }
+/* Header elements are right aligned before the chevron, Bootstrap pushes the chevron with an auto margin too. */
+.muform .muform-collapsible > summary.accordion-button:has(.muform-collapsible-header)::after {
+    margin-left: 0;
+}
 .muform .muform-collapsible:first-of-type > summary.accordion-button {
     border-top-left-radius: var(--bs-accordion-inner-border-radius);
     border-top-right-radius: var(--bs-accordion-inner-border-radius);

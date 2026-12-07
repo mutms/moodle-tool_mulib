@@ -31,7 +31,8 @@ class collapsible_default extends Element {
       wrapper.open = false;
     }
     wrapper.querySelector(":scope > summary")?.addEventListener("click", (event) => {
-      if (!event.defaultPrevented) {
+      const target = event.target;
+      if (!event.defaultPrevented && !target?.closest(".muform-collapsible-header")) {
         this.store(wrapper.open);
       }
     });

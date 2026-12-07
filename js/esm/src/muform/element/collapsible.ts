@@ -46,8 +46,10 @@ export default class extends Element {
             wrapper.open = false;
         }
         // Only clicks and keyboard on the summary are user toggles, the toggle event fires for code too.
+        // Clicks on header elements (set_header_elements()) inside the summary do not toggle the section.
         wrapper.querySelector(':scope > summary')?.addEventListener('click', (event) => {
-            if (!event.defaultPrevented) {
+            const target = event.target as HTMLElement | null;
+            if (!event.defaultPrevented && !target?.closest('.muform-collapsible-header')) {
                 this.store(wrapper.open);
             }
         });
