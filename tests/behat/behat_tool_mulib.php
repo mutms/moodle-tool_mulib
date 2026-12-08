@@ -470,6 +470,38 @@ class behat_tool_mulib extends behat_base {
     }
 
     /**
+     * Take screenshot and save it as image for camp registry listing of plugin.
+     *
+     * The image is saved to .camp/screenshots/ directory of the plugin only when
+     * MUTMS_CAMP_SCREENSHOTS environment variable is set when running behat,
+     * otherwise the step does nothing and the scenario only verifies the pages work.
+     *
+     * Use "site is prepared for documentation screenshots" and "I change viewport size to ..." first.
+     *
+     * @When I make camp screenshot :image for :plugin plugin
+     *
+     * @param string $image file name, for example cohorts.png
+     * @param string $plugin
+     */
+    public function create_camp_screenshot(string $image, string $plugin): void {
+        $this->require_javascript('Screenshots require a real browser');
+        if (!getenv('MUTMS_CAMP_SCREENSHOTS')) {
+            return;
+        }
+        if (!preg_match('/^[a-z0-9_-]+\.png$/D', $image)) {
+            throw new coding_exception('Invalid camp screenshot file name: ' . $image);
+        }
+        $basedir = core_component::get_component_directory($plugin);
+        if (!$basedir) {
+            throw new coding_exception('Invalid plugin: ' . $plugin);
+        }
+        if (!file_exists("$basedir/.camp/screenshots")) {
+            mkdir("$basedir/.camp/screenshots", 0777, true);
+        }
+        file_put_contents("$basedir/.camp/screenshots/$image", $this->getSession()->getScreenshot());
+    }
+
+    /**
      * Take screenshot for and save it as image for plugin documentation.
      *
      * NOTE: does nothing if BEHAT_MUTMS_UPDATE_WIKI_SCREENSHOTS not defined in config
