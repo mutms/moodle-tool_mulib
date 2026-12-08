@@ -482,4 +482,21 @@ final class mudb_test extends \database_driver_testcase {
 
         $dbman->drop_table($table);
     }
+
+    public function test_sql_cast_char2int(): void {
+        global $DB;
+
+        $values = ['3000000000', '-3000000000', '9223372036854775807', '0', '42'];
+        foreach ($values as $value) {
+            $sql = 'SELECT ' . mudb::sql_cast_char2int(':v') . ' AS v';
+            $this->assertSame($value, (string)$DB->get_field_sql($sql, ['v' => $value]));
+        }
+
+        $families = ['postgres' => 'CAST(x AS BIGINT)', 'mysql' => 'CAST(x AS SIGNED)'];
+        foreach ($families as $family => $expected) {
+            $db = $this->createMock(\moodle_database::class);
+            $db->method('get_dbfamily')->willReturn($family);
+            $this->assertSame($expected, mudb::sql_cast_char2int('x', $db));
+        }
+    }
 }

@@ -232,4 +232,25 @@ final class mudb {
             );
         }
     }
+
+    /**
+     * Cast text expression to 64-bit integer.
+     *
+     * Use instead of $DB->sql_cast_char2int(), which casts to 32-bit integer in PostgreSQL,
+     * so that large ids and timestamps after 2038 fail. Values must be valid integers,
+     * the cast of other values fails in PostgreSQL.
+     *
+     * @param string $fieldname text SQL expression
+     * @param \moodle_database|null $db database the expression is used with, null means $DB
+     * @return string SQL expression
+     */
+    public static function sql_cast_char2int(string $fieldname, ?\moodle_database $db = null): string {
+        global $DB;
+
+        $db = $db ?? $DB;
+        if ($db->get_dbfamily() === 'mysql') {
+            return "CAST($fieldname AS SIGNED)";
+        }
+        return "CAST($fieldname AS BIGINT)";
+    }
 }

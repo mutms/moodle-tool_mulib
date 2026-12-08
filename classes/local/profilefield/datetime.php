@@ -33,8 +33,7 @@ final class datetime extends base {
 
     #[\Override]
     public function get_cache_sql(string $data): string {
-        global $DB;
-        $timestamp = $DB->sql_cast_char2int("TRIM($data)");
+        $timestamp = \tool_mulib\local\mudb::sql_cast_char2int("TRIM($data)");
         return "CASE WHEN TRIM($data) = '' THEN 0 ELSE $timestamp END";
     }
 }

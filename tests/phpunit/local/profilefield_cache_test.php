@@ -93,6 +93,8 @@ final class profilefield_cache_test extends \advanced_testcase {
 
         $user1 = $generator->create_user(['profile_field_dept' => ' Sales ', 'profile_field_level' => 'Senior', 'profile_field_vip' => 1, 'profile_field_hired' => 1767225600]);
         $user2 = $generator->create_user();
+        // Timestamps after 2038 do not fit 32-bit integers.
+        $user4 = $generator->create_user(['profile_field_hired' => 2524608000]);
 
         $this->assertSame([], profilefield_cache::get_fields());
         $this->assertFalse(profilefield_cache::is_ready((int)$text->id));
@@ -127,6 +129,7 @@ final class profilefield_cache_test extends \advanced_testcase {
         $this->assertSame(['Junior', null], $this->get_cached((int)$user2->id, (int)$menu->id));
         $this->assertSame([null, 0], $this->get_cached((int)$user2->id, (int)$checkbox->id));
         $this->assertSame([null, 0], $this->get_cached((int)$user2->id, (int)$datetime->id));
+        $this->assertSame([null, 2524608000], $this->get_cached((int)$user4->id, (int)$datetime->id));
         $this->assertNull($this->get_cached((int)$user1->id, (int)$textarea->id));
 
         $user3 = $generator->create_user(['profile_field_dept' => 'HR']);
