@@ -98,3 +98,27 @@ Feature: Test tool_mulib behat steps
     And I press "Continue"
     And I confirm changed email for "student"
     And I should see "was successfully updated to somestudent@example.com"
+
+  Scenario: tool_mulib behat step: I use real user to log in as user
+    Given the following "users" exist:
+      | username | firstname | lastname | email                |
+      | manager1 | First     | Manager  | manager1@example.com |
+      | student1 | First     | Student  | student1@example.com |
+    And the following "role assigns" exist:
+      | user     | role    | contextlevel | reference |
+      | manager1 | manager | System       |           |
+    When I use "manager1" to log in as "student1"
+    Then I should see "You are logged in as First Student" in the "#usernavigation" "css_element"
+
+  @javascript
+  Scenario: tool_mulib behat step: I use real user to log in as user with JavaScript
+    Given the following "users" exist:
+      | username | firstname | lastname | email                |
+      | manager1 | First     | Manager  | manager1@example.com |
+      | student1 | First     | Student  | student1@example.com |
+    And the following "role assigns" exist:
+      | user     | role    | contextlevel | reference |
+      | manager1 | manager | System       |           |
+    When I use "manager1" to log in as "student1"
+    And I click on "#user-menu-toggle" "css_element"
+    Then I should see "You are logged in as First Student" in the "#usernavigation" "css_element"

@@ -365,6 +365,33 @@ class behat_tool_mulib extends behat_base {
     }
 
     /**
+     * Log in as real user and then log in as another user.
+     *
+     * Incognito log-in-as from tool_muloginas is used if installed and JavaScript is enabled,
+     * otherwise standard log-in-as is used.
+     *
+     * NOTE: the original session of the real user is lost in both cases,
+     * log in again to continue as the real user.
+     *
+     * @Given I use :realusername to log in as :username
+     *
+     * @param string $realusername
+     * @param string $username
+     */
+    public function i_use_to_log_in_as(string $realusername, string $username): void {
+        $this->execute('behat_auth::i_log_in_as', [$realusername]);
+        $this->i_am_on_user_profile_page($username);
+
+        if (get_config('tool_muloginas', 'version') && $this->running_javascript()) {
+            $this->execute('behat_general::i_click_on', [get_string('loginas', 'tool_muloginas'), 'button']);
+            $this->execute('behat_tool_muloginas::i_open_loginas_link_in_new_incognito_window', []);
+        } else {
+            $this->execute('behat_general::i_click_on', [get_string('loginas'), 'link']);
+            $this->execute('behat_general::i_click_on', [get_string('continue'), 'button']);
+        }
+    }
+
+    /**
      * Emulate clicking on email change confirmation link from the email.
      *
      * @When /^I confirm changed email for "(?P<username>(?:[^"]|\\")*)"$/
