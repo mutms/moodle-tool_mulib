@@ -477,6 +477,7 @@ class behat_tool_mulib extends behat_base {
      * otherwise the step does nothing and the scenario only verifies the pages work.
      *
      * Use "site is prepared for documentation screenshots" and "I change viewport size to ..." first.
+     * The address of the test site is shown as https://mutms.example.com in the image.
      *
      * @When I make camp screenshot :image for :plugin plugin
      *
@@ -484,6 +485,7 @@ class behat_tool_mulib extends behat_base {
      * @param string $plugin
      */
     public function create_camp_screenshot(string $image, string $plugin): void {
+        global $CFG;
         $this->require_javascript('Screenshots require a real browser');
         if (!getenv('MUTMS_CAMP_SCREENSHOTS')) {
             return;
@@ -498,7 +500,35 @@ class behat_tool_mulib extends behat_base {
         if (!file_exists("$basedir/.camp/screenshots")) {
             mkdir("$basedir/.camp/screenshots", 0777, true);
         }
-        file_put_contents("$basedir/.camp/screenshots/$image", $this->getSession()->getScreenshot());
+        // Addresses of the test site would look odd in a public listing, they are put back after the screenshot.
+        $js = <<<'JS'
+(function(from, to) {
+    var changed = [];
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        var node = walker.currentNode;
+        if (node.nodeValue.indexOf(from) !== -1) {
+            changed.push([node, 'nodeValue', node.nodeValue]);
+            node.nodeValue = node.nodeValue.split(from).join(to);
+        }
+    }
+    document.querySelectorAll('input, textarea').forEach(function(field) {
+        if (field.value.indexOf(from) !== -1) {
+            changed.push([field, 'value', field.value]);
+            field.value = field.value.split(from).join(to);
+        }
+    });
+    window.mulibCampRestore = function() {
+        changed.forEach(function(item) {
+            item[0][item[1]] = item[2];
+        });
+    };
+})
+JS;
+        $session = $this->getSession();
+        $session->executeScript($js . '(' . json_encode(rtrim($CFG->wwwroot, '/')) . ', "https://mutms.example.com")');
+        file_put_contents("$basedir/.camp/screenshots/$image", $session->getScreenshot());
+        $session->executeScript('window.mulibCampRestore()');
     }
 
     /**
