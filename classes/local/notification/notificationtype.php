@@ -195,7 +195,7 @@ abstract class notificationtype {
         $text = util::replace_placeholders($subject, $a);
         $text = util::filter_multilang($text);
         $text = trim($text);
-        $text = s($text);
+        $text = clean_string($text);
         return $text;
     }
 

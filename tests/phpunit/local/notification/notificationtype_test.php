@@ -54,12 +54,16 @@ final class notificationtype_test extends \advanced_testcase {
             \tool_mulib\local\notification\notificationtype::format_subject('', [])
         );
         $this->assertSame(
-            'Test some subject {$a-&gt;def}',
+            'Test some subject {$a-&#62;def}',
             \tool_mulib\local\notification\notificationtype::format_subject('Test {$a->abc} subject {$a->def}', ['abc' => 'some', 'xyz' => 'opr'])
         );
         $this->assertSame(
-            'Test some &lt;subject&gt;',
+            'Test some &#60;subject&#62;',
             \tool_mulib\local\notification\notificationtype::format_subject('Test {$a-&gt;abc} <subject>', ['abc' => 'some'])
+        );
+        $this->assertSame(
+            'R&#38;D &#60;b&#62; R&#38;D',
+            \tool_mulib\local\notification\notificationtype::format_subject('{$a->abc} <b> R&D', ['abc' => 'R&amp;D'])
         );
     }
 
