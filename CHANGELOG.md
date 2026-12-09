@@ -8,6 +8,7 @@ The format of this change log follows the advice given at [Keep a CHANGELOG](htt
 
 ### Added
 
+- file_util::validate_zip() checking unpacked size and number of files of uploaded zip archives before extraction
 - Behat step "I use :realusername to log in as :username" using Incognito log-in-as from tool_muloginas if available
 - Behat step "I make camp screenshot :image for :plugin plugin" updating camp registry screenshots when MUTMS_CAMP_SCREENSHOTS environment variable is set
 - Czech translation and AI-produced previews of German, French, Italian, Portuguese and Spanish translations
