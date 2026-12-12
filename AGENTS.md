@@ -123,6 +123,16 @@ Each of these cost a debugging round when the plugins were migrated from moodlef
   `tool_mulib_profilefields` (Users > Accounts) with table setting `local\setting\profilefields`.
   Generators do not trigger profile field events, Behat uses `all custom profile fields are cached`.
 - `local\mudb::upsert_record()` - concurrent-safe insert or update for tables with one unique index.
+- `mutask` - base class of MuTMS tasks in `<component>\mutask\`, see `docs/mutask.md`. Use it instead of
+  Moodle locks and bespoke adhoc tasks for recalculations and jobs: one claim per class and item
+  (UUIDv7 in `tool_mulib_mutask`), queue and history in `tool_mulib_mutask_queue`. Idempotent tasks
+  merge entries and cover subitems, jobs run each entry once. Idempotent requests go through
+  `\core\di::get(mutask_requests::class)->process()` (buffering for bulk), jobs use `queue()` or
+  `process_asap()`, scheduled tasks call `dequeue()`. Never retried, never
+  scheduled by mutask itself. Processing is in `local\mutask\dequeuer`, failures are recorded
+  and processing continues. CLI `cli/mutask_dequeue.php` with `--json --status` for orchestrators.
+  PHPUnit tests need `preventResetByRollback()`. UI calls them "advanced tasks", never MuTMS (white labelling):
+  admin category Server > Advanced tasks (`tool_mulib_mutask`) with settings and the queue report of tool_mureport.
 - `local\mulib::is_<plugin>_available()` / `is_<plugin>_active()` - optional sibling plugins: muprog,
   mucertify, mutrain, murelatio, muhome, mutenancy, mucatalog.
 - `local\cohort_util` - cohort links and names and the two cohort permissions of MuTMS plugins:
@@ -180,9 +190,10 @@ and `initialise()`. See the program and certification pages in tool_muprog and t
 `tool_mulib_notification`, `tool_mulib_notification_user`, `tool_mulib_extdb_server`,
 `tool_mulib_extdb_query`, `tool_mulib_context_parent`, `tool_mulib_context_map` (caches),
 `tool_mulib_muform_wizard` (wizard state, rows older than a day are deleted),
-`tool_mulib_profilefield` (cache), `tool_mulib_profilefield_reference`.
+`tool_mulib_profilefield` (cache), `tool_mulib_profilefield_reference`,
+`tool_mulib_mutask`, `tool_mulib_mutask_queue` (queue and history, purged by `task\mutask_cleanup`).
 
-Capability: `tool/mulib:useextdb`.
+Capabilities: `tool/mulib:useextdb`, `tool/mulib:mutaskview` (advanced task queue report in tool_mureport).
 
 ## Development
 

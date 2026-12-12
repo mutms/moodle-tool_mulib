@@ -19,7 +19,7 @@ Feature: Cached profile fields management
     When I click on "Cache field" "link" in the "Dept" "table_row"
     And I click on "Cache field" "button" in the "dialog[open]" "css_element"
     Then I should see "Being prepared" in the "Dept" "table_row"
-    When I run all adhoc tasks
+    When I run all ad-hoc tasks
     And I reload the page
     Then I should see "Ready, refreshed" in the "Dept" "table_row"
 

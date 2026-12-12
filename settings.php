@@ -71,3 +71,45 @@ if ($ADMIN->fulltree) {
     $setting->set_updatedcallback([\tool_mulib\local\mulib::class, 'purge_downloaded_translations']);
     $settings->add($setting);
 }
+
+$ADMIN->add('server', new admin_category('tool_mulib_mutask', get_string('mutask', 'tool_mulib')));
+$settings = new admin_settingpage('tool_mulib_mutask_settings', get_string('settings'));
+$ADMIN->add('tool_mulib_mutask', $settings);
+if ($ADMIN->fulltree) {
+    $setting = new admin_setting_configduration(
+        'tool_mulib/mutaskretention',
+        get_string('mutaskretention', 'tool_mulib'),
+        get_string('mutaskretention_desc', 'tool_mulib'),
+        30 * DAYSECS,
+        DAYSECS
+    );
+    $setting->set_min_duration(DAYSECS);
+    $settings->add($setting);
+
+    $setting = new admin_setting_configduration(
+        'tool_mulib/mutaskskippedretention',
+        get_string('mutaskskippedretention', 'tool_mulib'),
+        get_string('mutaskskippedretention_desc', 'tool_mulib'),
+        7 * DAYSECS,
+        DAYSECS
+    );
+    $setting->set_min_duration(DAYSECS);
+    $settings->add($setting);
+
+    $setting = new admin_setting_configduration(
+        'tool_mulib/mutaskmaxtime',
+        get_string('mutaskmaxtime', 'tool_mulib'),
+        get_string('mutaskmaxtime_desc', 'tool_mulib'),
+        10 * MINSECS,
+        MINSECS
+    );
+    $setting->set_min_duration(MINSECS);
+    $settings->add($setting);
+
+    $settings->add(new admin_setting_configcheckbox(
+        'tool_mulib/mutaskerrorlog',
+        get_string('mutaskerrorlog', 'tool_mulib'),
+        get_string('mutaskerrorlog_desc', 'tool_mulib'),
+        0
+    ));
+}

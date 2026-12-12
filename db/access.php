@@ -36,4 +36,13 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    // View the global mutask queue including error details.
+    'tool/mulib:mutaskview' => [
+        'captype' => 'read',
+        'riskbitmask' => RISK_PERSONAL,
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

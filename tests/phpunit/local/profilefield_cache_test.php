@@ -21,6 +21,7 @@
 namespace tool_mulib\phpunit\local;
 
 use tool_mulib\local\profilefield_cache;
+use tool_mulib\mutask\profilefield_populate;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -37,7 +38,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(\tool_mulib\local\profilefield\checkbox::class)]
 #[CoversClass(\tool_mulib\local\profilefield\datetime::class)]
 #[CoversClass(\tool_mulib\hook\profilefield_handlers::class)]
-#[CoversClass(\tool_mulib\task\profilefield_populate::class)]
+#[CoversClass(\tool_mulib\mutask\profilefield_populate::class)]
 #[CoversClass(\tool_mulib\task\profilefield_cron::class)]
 #[Group('MuTMS')]
 final class profilefield_cache_test extends \advanced_testcase {
@@ -108,9 +109,9 @@ final class profilefield_cache_test extends \advanced_testcase {
         $fieldids = [(int)$text->id, (int)$menu->id, (int)$checkbox->id, (int)$datetime->id];
         $this->assertSame(array_fill_keys($fieldids, 0), profilefield_cache::get_fields());
         $this->assertFalse(profilefield_cache::is_ready((int)$text->id));
-        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(\tool_mulib\task\profilefield_populate::class));
+        $this->assertFalse(profilefield_populate::is_pending((int)$text->id));
         $this->assertTrue(profilefield_cache::add_field((int)$text->id));
-        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(\tool_mulib\task\profilefield_populate::class));
+        $this->assertFalse(profilefield_populate::is_pending((int)$text->id));
 
         profilefield_cache::populate_pending_fields(new \null_progress_trace());
         $this->assertSame($fieldids, array_keys(array_filter(profilefield_cache::get_fields())));
@@ -215,6 +216,7 @@ final class profilefield_cache_test extends \advanced_testcase {
 
     public function test_field_events(): void {
         global $DB, $CFG;
+        $this->preventResetByRollback();
         require_once($CFG->dirroot . '/user/profile/definelib.php');
 
         $generator = $this->getDataGenerator();
@@ -225,22 +227,21 @@ final class profilefield_cache_test extends \advanced_testcase {
         \core\event\user_info_field_created::create_from_field($field1)->trigger();
         \core\event\user_info_field_created::create_from_field($field2)->trigger();
         $this->assertSame([(int)$field1->id => 0], profilefield_cache::get_fields());
-        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(\tool_mulib\task\profilefield_populate::class));
-        ob_start();
-        $this->runAdhocTasks(\tool_mulib\task\profilefield_populate::class);
-        ob_end_clean();
+        $this->assertTrue(profilefield_populate::is_pending((int)$field1->id));
+        $this->assertFalse(profilefield_populate::is_pending((int)$field2->id));
+        profilefield_populate::dequeue();
         $this->assertTrue(profilefield_cache::is_ready((int)$field1->id));
         $this->assertSame(['', null], $this->get_cached((int)$user->id, (int)$field1->id));
 
         $DB->set_field('user_info_field', 'defaultdata', 'Sales', ['id' => $field1->id]);
         \core\event\user_info_field_updated::create_from_field($field1)->trigger();
         \core\event\user_info_field_updated::create_from_field($field2)->trigger();
-        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(\tool_mulib\task\profilefield_populate::class));
+        $this->assertTrue(profilefield_populate::is_pending((int)$field1->id));
+        $this->assertFalse(profilefield_populate::is_pending((int)$field2->id));
         $this->assertTrue(profilefield_cache::is_ready((int)$field1->id));
         $this->assertSame(['', null], $this->get_cached((int)$user->id, (int)$field1->id));
-        ob_start();
-        $this->runAdhocTasks(\tool_mulib\task\profilefield_populate::class);
-        ob_end_clean();
+        $result = profilefield_populate::dequeue();
+        $this->assertSame(1, $result->executed);
         $this->assertSame(['Sales', null], $this->get_cached((int)$user->id, (int)$field1->id));
 
         profilefield_cache::set_references('tool_mucohort', 'rules', 10, [(int)$field1->id]);
@@ -252,6 +253,7 @@ final class profilefield_cache_test extends \advanced_testcase {
 
     public function test_cron(): void {
         global $DB;
+        $this->preventResetByRollback();
 
         $generator = $this->getDataGenerator();
         $user = $generator->create_user();

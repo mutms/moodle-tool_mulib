@@ -8,6 +8,7 @@ The format of this change log follows the advice given at [Keep a CHANGELOG](htt
 
 ### Added
 
+- mutask framework of claimed task runs with queue and history, replacing Moodle locks and bespoke adhoc tasks in MuTMS plugins, see docs/mutask.md
 - file_util::validate_zip() checking unpacked size and number of files of uploaded zip archives before extraction
 - Behat step "I use :realusername to log in as :username" using Incognito log-in-as from tool_muloginas if available
 - Behat step "I make camp screenshot :image for :plugin plugin" updating camp registry screenshots when MUTMS_CAMP_SCREENSHOTS environment variable is set

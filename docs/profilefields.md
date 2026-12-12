@@ -45,22 +45,23 @@ searching (cohort rules now, reports later). Read this before using custom profi
 ## Keeping values current
 
 - Observers: `user_created` and `user_updated` update the user, `user_deleted` removes the rows.
-- Profile field created or updated: population is queued as adhoc task, current values stay readable
-  meanwhile (core fires the update event also when fields are reordered, duplicate tasks are not queued).
+- Profile field created or updated: population is requested as advanced task
+  `mutask\profilefield_populate` (item is the field), current values stay readable meanwhile
+  (core fires the update event also when fields are reordered, requests are merged).
   Field deleted: values and references are removed.
 - `task\profilefield_cron` (hourly):
   1. deletes references to nonexistent fields and syncs `showuseridentity` references;
   2. adds required fields that are not cached;
   3. populates fields that are being prepared and refreshes fields older than `profilefieldlifetime`
-     (default one day), this also catches profile data saved without events;
+     (default one day) via the advanced task, this also catches profile data saved without events;
   4. deletes values of fields that are not cached.
 - Synchronisation changes rows in place without transactions and writes only changed values
   (separate UPDATE for pgsql and MySQL/MariaDB), readers always see some value.
 
-## Adhoc tasks and inline population
+## Advanced tasks and inline population
 
-- Only admin UI actions queue adhoc tasks (profile field created or updated, cache action), so the UI
-  is not sluggish.
+- Only admin UI actions request the advanced task (profile field created or updated, cache action),
+  so the UI is not sluggish. The task claim prevents concurrent population of one field by cron and requests.
 - Install, upgrade and CLI populate inline. The upgrade step saves its savepoint first, an aborted
   population is not repeated, cron finishes the fields still being prepared.
 - Other code only marks fields as being prepared (`add_field()`), cron populates them.

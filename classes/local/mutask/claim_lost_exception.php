@@ -16,34 +16,22 @@
 
 // phpcs:disable moodle.Files.BoilerplateComment.CommentEndedTooSoon
 
-namespace tool_mulib\task;
+namespace tool_mulib\local\mutask;
 
 /**
- * Populate cached values of one profile field.
+ * Mutask run lost its claim, another process claimed the mutask record after the claim expired.
  *
  * @package    tool_mulib
  * @copyright  2026 Petr Skoda
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class profilefield_populate extends \core\task\adhoc_task {
+final class claim_lost_exception extends \core\exception\moodle_exception {
     /**
-     * Name for this task.
+     * Constructor.
      *
-     * @return string
+     * @param string $claim the lost claim
      */
-    public function get_name() {
-        return get_string('task_profilefield_populate', 'tool_mulib');
-    }
-
-    /**
-     * Populate field values.
-     */
-    public function execute() {
-        $data = $this->get_custom_data();
-        $fieldid = (int)($data->fieldid ?? 0);
-        if (!$fieldid) {
-            return;
-        }
-        \tool_mulib\local\profilefield_cache::populate_field($fieldid, new \text_progress_trace());
+    public function __construct(string $claim) {
+        parent::__construct('generalexceptionmessage', 'error', '', 'Mutask claim was lost: ' . $claim);
     }
 }

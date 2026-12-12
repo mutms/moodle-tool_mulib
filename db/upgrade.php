@@ -200,5 +200,57 @@ function xmldb_tool_mulib_upgrade($oldversion): bool {
         $trace->finished();
     }
 
+    if ($oldversion < 2026121253) {
+        $table = new xmldb_table('tool_mulib_mutask');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('component', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('classname', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('itemid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('idempotent', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('claim', XMLDB_TYPE_CHAR, '36', null, null, null, null);
+        $table->add_field('timeclaimexpires', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('classname-itemid', XMLDB_INDEX_UNIQUE, ['classname', 'itemid']);
+        $table->add_index('component', XMLDB_INDEX_NOTUNIQUE, ['component']);
+        $table->add_index('claim', XMLDB_INDEX_UNIQUE, ['claim']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        $table = new xmldb_table('tool_mulib_mutask_queue');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('mutaskid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('subitemid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('datajson', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('usercreated', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('timeeffective', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('timetoignore', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('claim', XMLDB_TYPE_CHAR, '36', null, null, null, null);
+        $table->add_field('timestarted', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('timedequeued', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('errorjson', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('debugjson', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('mutaskid', XMLDB_KEY_FOREIGN, ['mutaskid'], 'tool_mulib_mutask', ['id']);
+        $table->add_key('usercreated', XMLDB_KEY_FOREIGN, ['usercreated'], 'user', ['id']);
+        $table->add_index('timedequeued-timeeffective', XMLDB_INDEX_NOTUNIQUE, ['timedequeued', 'timeeffective']);
+        $table->add_index('mutaskid-subitemid-timestarted', XMLDB_INDEX_NOTUNIQUE, ['mutaskid', 'subitemid', 'timestarted']);
+        $table->add_index(
+            'mutaskid-timedequeued-timeeffective',
+            XMLDB_INDEX_NOTUNIQUE,
+            ['mutaskid', 'timedequeued', 'timeeffective']
+        );
+        $table->add_index('claim', XMLDB_INDEX_UNIQUE, ['claim']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Profile field population is an advanced task now.
+        $DB->delete_records('task_adhoc', ['classname' => '\\tool_mulib\\task\\profilefield_populate']);
+
+        upgrade_plugin_savepoint(true, 2026121253, 'tool', 'mulib');
+    }
+
     return true;
 }

@@ -63,7 +63,7 @@ if ($form->is_cancelled()) {
 }
 if ($form->get_data()) {
     profilefield_cache::add_field($field->id);
-    profilefield_cache::queue_populate($field->id);
+    profilefield_cache::request_field_sync((int)$field->id);
     $handler->submitted($returnurl);
 }
 

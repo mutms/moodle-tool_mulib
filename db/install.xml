@@ -163,5 +163,52 @@
         <INDEX NAME="component-area-itemid" UNIQUE="false" FIELDS="component, area, itemid"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="tool_mulib_mutask" COMMENT="MuTMS tasks, one row per task class and item, see tool_mulib\mutask">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Component of the task class"/>
+        <FIELD NAME="classname" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Class extending tool_mulib\mutask"/>
+        <FIELD NAME="itemid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Item such as tool_mucohort.id, 0 means the task is not item specific; tasks with different items may run in parallel"/>
+        <FIELD NAME="idempotent" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 means one run processes all due queue entries it covers, 0 means each queue entry is processed separately"/>
+        <FIELD NAME="claim" TYPE="char" LENGTH="36" NOTNULL="false" SEQUENCE="false" COMMENT="UUIDv7 claim of the current run, NULL means not running"/>
+        <FIELD NAME="timeclaimexpires" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Set together with claim and extended by the running process, other processes may take over the claim after this time"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="classname-itemid" UNIQUE="true" FIELDS="classname, itemid"/>
+        <INDEX NAME="component" UNIQUE="false" FIELDS="component" COMMENT="Purging of uninstalled plugins"/>
+        <INDEX NAME="claim" UNIQUE="true" FIELDS="claim"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="tool_mulib_mutask_queue" COMMENT="Queue and execution history of MuTMS tasks">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="mutaskid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="subitemid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Sub item limiting the run such as tool_mucertify_certification.id, NULL means full run"/>
+        <FIELD NAME="datajson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Data for non-idempotent tasks, always NULL for idempotent tasks"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="usercreated" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="User who queued the entry, NULL if queued by the system"/>
+        <FIELD NAME="timeeffective" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Entry must not be processed before this time"/>
+        <FIELD NAME="timetoignore" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Entry not started before this time is never processed, always NULL for idempotent tasks"/>
+        <FIELD NAME="claim" TYPE="char" LENGTH="36" NOTNULL="false" SEQUENCE="false" COMMENT="Task claim of the run executing this entry, entries covered by an idempotent run get only timedequeued; NULL means the entry may still be changed"/>
+        <FIELD NAME="timestarted" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Time when the run obtained the task claim, set together with claim"/>
+        <FIELD NAME="timedequeued" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Entry left the queue and must never be processed again; without claim it was not executed, for example cancelled or covered by an idempotent run; NULL means still queued"/>
+        <FIELD NAME="errorjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Error details of a failed run, NULL means no error; failed entries are never retried"/>
+        <FIELD NAME="debugjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Debug information from the task class"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="mutaskid" TYPE="foreign" FIELDS="mutaskid" REFTABLE="tool_mulib_mutask" REFFIELDS="id"/>
+        <KEY NAME="usercreated" TYPE="foreign" FIELDS="usercreated" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="timedequeued-timeeffective" UNIQUE="false" FIELDS="timedequeued, timeeffective" COMMENT="Lookup of due entries and purge of old entries"/>
+        <INDEX NAME="mutaskid-subitemid-timestarted" UNIQUE="false" FIELDS="mutaskid, subitemid, timestarted" COMMENT="Lookup of last clean run"/>
+        <INDEX NAME="mutaskid-timedequeued-timeeffective" UNIQUE="false" FIELDS="mutaskid, timedequeued, timeeffective" COMMENT="Lookup of due entries of one task"/>
+        <INDEX NAME="claim" UNIQUE="true" FIELDS="claim"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>
