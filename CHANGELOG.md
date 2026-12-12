@@ -78,3 +78,4 @@ The format of this change log follows the advice given at [Keep a CHANGELOG](htt
 - entity_details replaces empty values with a non-breaking space to keep the row height
 - notifications table uses the same striped, hover and bordered styling as other management tables
 - caching of datetime custom profile fields failed in PostgreSQL for dates after 2038
+- training credits custom field element allows values up to 1000 only

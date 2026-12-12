@@ -31,7 +31,12 @@ use tool_mulib\muform\element;
 final class mutrain extends base {
     #[\Override]
     public function create_element(string $elname, string $label, ?stdClass $data, \context $context): element {
-        $element = new element\number($elname, $label, ['decimals' => 2, 'min' => 0, 'width' => 'small']);
+        $element = new element\number($elname, $label, [
+            'decimals' => 2,
+            'min' => 0,
+            'max' => \customfield_mutrain\data_controller::MAX_VALUE,
+            'width' => 'small',
+        ]);
         $element->set_required($this->is_required());
         return $element;
     }
