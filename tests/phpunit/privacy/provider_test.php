@@ -97,11 +97,12 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('tool_mulib'));
 
         $itemcollection = $collection->get_collection();
-        $this->assertCount(3, $itemcollection);
+        $this->assertCount(4, $itemcollection);
 
         $this->assertEquals('tool_mulib_notification_user', $itemcollection[0]->get_name());
         $this->assertEquals('tool_mulib_muform_wizard', $itemcollection[1]->get_name());
         $this->assertEquals('tool_mulib_profilefield', $itemcollection[2]->get_name());
+        $this->assertEquals('tool_mulib_mutask_queue', $itemcollection[3]->get_name());
 
         // Make sure lang strings exist.
         foreach ($itemcollection as $table) {
@@ -147,6 +148,47 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         ]);
         provider::delete_data_for_all_users_in_context($syscontext);
         $this->assertSame(0, $DB->count_records('tool_mulib_muform_wizard', []));
+    }
+
+    public function test_mutask_queue_rows(): void {
+        global $DB;
+
+        $generator = $this->getDataGenerator();
+        $user1 = $generator->create_user();
+        $user2 = $generator->create_user();
+        $syscontext = \context_system::instance();
+        $this->setUser($user1);
+        \tool_mulib\tests\mutask\job_fixture::queue(1);
+        \tool_mulib\tests\mutask\job_fixture::queue(2);
+        $this->setUser($user2);
+        \tool_mulib\tests\mutask\job_fixture::queue(3);
+        $this->setUser(null);
+
+        $subcontexts = [get_string('privacy:metadata:tool_mulib_mutask_queue:tableexplanation', 'tool_mulib')];
+        $writer = writer::with_context($syscontext);
+        $this->export_context_data_for_user($user1->id, $syscontext, 'tool_mulib');
+        $data = $writer->get_related_data($subcontexts, 'data');
+        $this->assertCount(2, $data);
+        $this->assertSame(\tool_mulib\tests\mutask\job_fixture::class, $data[0]->classname);
+
+        $userlist = new \core_privacy\local\request\userlist($syscontext, 'tool_mulib');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([$user1->id, $user2->id], $userlist->get_userids());
+
+        // Queue entries are kept, only the user is removed.
+        $contextlist = new \core_privacy\local\request\approved_contextlist($user1, 'tool_mulib', [$syscontext->id]);
+        provider::delete_data_for_user($contextlist);
+        $this->assertFalse($DB->record_exists('tool_mulib_mutask_queue', ['usercreated' => $user1->id]));
+        $this->assertSame(3, $DB->count_records('tool_mulib_mutask_queue', []));
+
+        $userlist = new \core_privacy\local\request\approved_userlist($syscontext, 'tool_mulib', [$user2->id]);
+        provider::delete_data_for_users($userlist);
+        $this->assertFalse($DB->record_exists('tool_mulib_mutask_queue', ['usercreated' => $user2->id]));
+
+        $DB->set_field('tool_mulib_mutask_queue', 'usercreated', $user1->id, []);
+        provider::delete_data_for_all_users_in_context($syscontext);
+        $this->assertSame(0, $DB->count_records_select('tool_mulib_mutask_queue', 'usercreated IS NOT NULL'));
+        $this->assertSame(3, $DB->count_records('tool_mulib_mutask_queue', []));
     }
 
     public function test_profilefield_rows(): void {

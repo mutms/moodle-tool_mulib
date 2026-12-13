@@ -74,6 +74,14 @@ class provider implements
             ],
             'privacy:metadata:tool_mulib_profilefield:tableexplanation'
         );
+        $collection->add_database_table(
+            'tool_mulib_mutask_queue',
+            [
+                'usercreated' => 'privacy:metadata:usercreated',
+                'timecreated' => 'privacy:metadata:timecreated',
+            ],
+            'privacy:metadata:tool_mulib_mutask_queue:tableexplanation'
+        );
         return $collection;
     }
 
@@ -170,6 +178,29 @@ class provider implements
             'data',
             $data
         );
+
+        $subcontexts = [get_string('privacy:metadata:tool_mulib_mutask_queue:tableexplanation', 'tool_mulib')];
+        $sql = "SELECT q.id, m.classname, m.itemid, q.subitemid, q.timecreated
+                  FROM {tool_mulib_mutask_queue} q
+                  JOIN {tool_mulib_mutask} m ON m.id = q.mutaskid
+                 WHERE q.usercreated = :userid
+              ORDER BY q.id ASC";
+        $data = [];
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $entry) {
+            $data[] = (object)[
+                'classname' => $entry->classname,
+                'itemid' => $entry->itemid,
+                'subitemid' => $entry->subitemid,
+                'timecreated' => transform::datetime($entry->timecreated),
+            ];
+        }
+        $rs->close();
+        writer::with_context($syscontext)->export_related_data(
+            $subcontexts,
+            'data',
+            $data
+        );
     }
 
     /**
@@ -189,6 +220,7 @@ class provider implements
         $DB->delete_records('tool_mulib_notification_user', []);
         $DB->delete_records('tool_mulib_muform_wizard', []);
         $DB->delete_records('tool_mulib_profilefield', []);
+        $DB->set_field_select('tool_mulib_mutask_queue', 'usercreated', null, 'usercreated IS NOT NULL');
     }
 
     /**
@@ -209,6 +241,7 @@ class provider implements
             $DB->delete_records('tool_mulib_notification_user', ['userid' => $userid]);
             $DB->delete_records('tool_mulib_muform_wizard', ['userid' => $userid]);
             $DB->delete_records('tool_mulib_profilefield', ['userid' => $userid]);
+            $DB->set_field('tool_mulib_mutask_queue', 'usercreated', null, ['usercreated' => $userid]);
         }
     }
 
@@ -243,6 +276,11 @@ class provider implements
                   FROM {tool_mulib_profilefield} pf
                   JOIN {user} u ON u.id = pf.userid AND u.deleted = 0";
         $userlist->add_users($DB->get_fieldset_sql($sql));
+
+        $sql = "SELECT DISTINCT q.usercreated
+                  FROM {tool_mulib_mutask_queue} q
+                  JOIN {user} u ON u.id = q.usercreated AND u.deleted = 0";
+        $userlist->add_users($DB->get_fieldset_sql($sql));
     }
 
     /**
@@ -262,6 +300,7 @@ class provider implements
             $DB->delete_records('tool_mulib_notification_user', ['userid' => $userid]);
             $DB->delete_records('tool_mulib_muform_wizard', ['userid' => $userid]);
             $DB->delete_records('tool_mulib_profilefield', ['userid' => $userid]);
+            $DB->set_field('tool_mulib_mutask_queue', 'usercreated', null, ['usercreated' => $userid]);
         }
     }
 }
