@@ -38,13 +38,13 @@ Feature: muform datetime element
     Given I am on fixture page "/admin/tool/mulib/tests/behat/fixtures/muform_element_datetime.php"
     When I set the following muform fields:
       | starts | ##tomorrow noon## |
-      | ends   | 2026-12-24 18:00  |
+      | ends   | 2036-12-24 18:00  |
     And I press "Save changes"
     Then I should see "Form submitted" in the "#muform_state" "css_element"
     And I should not see "null" in the "#submitted_starts" "css_element"
     And the following muform fields match:
       | starts | ##tomorrow noon## |
-      | ends   | 2026-12-24 18:00  |
+      | ends   | 2036-12-24 18:00  |
 
   Scenario: Required value is enforced by the server
     Given I am on fixture page "/admin/tool/mulib/tests/behat/fixtures/muform_element_datetime.php" with parameters "required=1"
@@ -136,21 +136,21 @@ Feature: muform datetime element
       | ends   | not a date         |
     Then I should see "Invalid date and time" in the "[data-muform-name='ends'] .invalid-feedback" "css_element"
     When I set the following muform fields:
-      | ends | 2026-12-01 09:30 |
+      | ends | 2036-12-01 09:30 |
     And I click on "Choose date and time" "button" in the "[data-muform-name='ends']" "css_element"
-    Then I should see "December 2026" in the ".tool_mulib-date-panel" "css_element"
+    Then I should see "December 2036" in the ".tool_mulib-date-panel" "css_element"
     When I click on "Next year" "button" in the ".tool_mulib-date-panel" "css_element"
-    Then I should see "December 2027" in the ".tool_mulib-date-panel" "css_element"
+    Then I should see "December 2037" in the ".tool_mulib-date-panel" "css_element"
     When I click on "Previous year" "button" in the ".tool_mulib-date-panel" "css_element"
     And I click on "15" "button" in the ".tool_mulib-date-panel" "css_element"
     And I click on "Apply" "button" in the ".tool_mulib-date-panel" "css_element"
     Then the following muform fields match:
-      | ends | 2026-12-15 09:30 |
+      | ends | 2036-12-15 09:30 |
     When I press "Save changes"
     Then I should see "Form submitted" in the "#muform_state" "css_element"
     And I should not see "null" in the "#submitted_starts" "css_element"
     And the following muform fields match:
-      | ends | 2026-12-15 09:30 |
+      | ends | 2036-12-15 09:30 |
 
   @javascript
   Scenario: Czech users type dates in Czech format and pick them in a Czech calendar
