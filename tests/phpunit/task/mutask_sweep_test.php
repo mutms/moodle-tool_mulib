@@ -19,6 +19,7 @@
 
 namespace tool_mulib\phpunit\task;
 
+use tool_mulib\mutask_manager;
 use tool_mulib\task\mutask_sweep;
 use tool_mulib\tests\mutask\job_fixture;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -64,7 +65,7 @@ final class mutask_sweep_test extends \advanced_testcase {
 
         $this->assertSame((string)(10 * MINSECS), get_config('tool_mulib', 'mutaskmaxtime'));
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $task = new mutask_sweep();
         ob_start();
         $task->execute();
@@ -74,8 +75,8 @@ final class mutask_sweep_test extends \advanced_testcase {
     }
 
     public function test_execute_failure(): void {
-        job_fixture::queue(1);
-        job_fixture::queue(2);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 2);
         job_fixture::$behaviour = 'exception';
         $task = new mutask_sweep();
         ob_start();

@@ -22,7 +22,7 @@ use tool_mulib\local\mutask\dequeuer;
 use tool_mulib\mutask;
 
 /**
- * Process queued mutask entries as soon as possible, see mutask::process_asap().
+ * Process queued mutask entries as soon as possible, see mutask_manager::process() and process_job().
  *
  * Custom data contains only the filter, all other information is in the mutask queue.
  *
@@ -32,12 +32,12 @@ use tool_mulib\mutask;
  */
 final class mutask_process_asap extends \core\task\adhoc_task {
     /**
-     * Queue processing of one mutask item as soon as possible.
+     * Schedule dequeuing of one mutask item as soon as possible.
      *
      * @param string $classname mutask class
      * @param int $itemid
      */
-    public static function queue_item(string $classname, int $itemid): void {
+    public static function schedule_dequeue(string $classname, int $itemid): void {
         $task = new self();
         $task->set_custom_data(['classname' => $classname, 'itemid' => $itemid]);
         \core\task\manager::queue_adhoc_task($task, false);

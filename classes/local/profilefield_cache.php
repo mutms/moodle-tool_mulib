@@ -235,7 +235,8 @@ final class profilefield_cache {
      * @param int $fieldid
      */
     public static function request_field_sync(int $fieldid): void {
-        \core\di::get(\tool_mulib\mutask_requests::class)->process(\tool_mulib\mutask\profilefield_populate::class, $fieldid);
+        $manager = \core\di::get(\tool_mulib\mutask_manager::class);
+        $manager->process_idempotent(\tool_mulib\mutask\profilefield_populate::class, $fieldid);
     }
 
     /**
@@ -474,12 +475,13 @@ final class profilefield_cache {
             self::add_field($fieldid);
         }
 
+        $manager = \core\di::get(\tool_mulib\mutask_manager::class);
         foreach (array_keys(self::get_fields()) as $fieldid) {
             if (self::is_outdated($fieldid)) {
-                \tool_mulib\mutask\profilefield_populate::queue($fieldid);
+                $manager->queue_idempotent(\tool_mulib\mutask\profilefield_populate::class, $fieldid);
             }
         }
-        \tool_mulib\mutask\profilefield_populate::dequeue(null, $trace);
+        $manager->dequeue(\tool_mulib\mutask\profilefield_populate::class, null, $trace);
 
         $fieldids = array_keys(self::get_fields());
         if ($fieldids) {

@@ -34,6 +34,9 @@ use tool_mulib\mutask;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class dequeuer {
+    /** @var int entries of committed transactions are finalised by the sweeper after this time */
+    public const TRANSACTION_TIMEOUT = HOURSECS;
+
     /**
      * Returns maximum dequeue time of Moodle cron tasks.
      *
@@ -75,6 +78,10 @@ final class dequeuer {
         if (\core\session\manager::is_session_active()) {
             throw new \core\exception\coding_exception('Mutask queue cannot be processed with active session, close it first');
         }
+
+        // Make entries of committed transactions visible, the last transaction of this process ended.
+        \core\di::get(\tool_mulib\mutask_manager::class)->finalise_transaction();
+        self::finalise_stale_transactions();
         if ($maxtime <= 0) {
             throw new \core\exception\coding_exception('Mutask dequeuing must have a positive time limit');
         }
@@ -266,8 +273,8 @@ final class dequeuer {
         set_time_limit($classname::get_initial_time_limit());
 
         // Requests of idempotent tasks made by the task are merged and written after the run.
-        $requests = \core\di::get(\tool_mulib\mutask_requests::class);
-        $requests->start_buffering();
+        $manager = \core\di::get(\tool_mulib\mutask_manager::class);
+        $manager->start_buffering();
 
         $exception = null;
         $error = null;
@@ -309,7 +316,7 @@ final class dequeuer {
         }
 
         // Flush even after failures, changes committed before the failure may need processing.
-        $requests->flush();
+        $manager->flush();
 
         $now = self::now();
         $failure = [
@@ -421,44 +428,15 @@ final class dequeuer {
     }
 
     /**
-     * Finalise queue entries of committed transactions, they become visible to dequeuers.
+     * Finalise queue entries of committed transaction, they become visible to dequeuers.
      *
-     * All dequeuers run outside of transactions with READ COMMITTED isolation,
-     * entries visible to them were committed. Entries locked by a transaction that reuses them
-     * are finalised after its commit.
-     *
-     * @param string|null $transactionuuid null means all visible transactions
-     * @return \stdClass[] mutask records (id, classname, itemid) with finalised entries
+     * @param string $transactionuuid
      */
-    public static function finalise_transaction(?string $transactionuuid): array {
+    public static function finalise_transaction(string $transactionuuid): void {
         global $DB;
 
         if ($DB->is_transaction_started()) {
             throw new \core\exception\coding_exception('Mutask transactions cannot be finalised inside transactions');
-        }
-
-        if ($transactionuuid === null) {
-            $uuids = $DB->get_fieldset_sql(
-                "SELECT DISTINCT transactionuuid
-                   FROM {tool_mulib_mutask_queue}
-                  WHERE transactionuuid IS NOT NULL"
-            );
-            $result = [];
-            foreach ($uuids as $uuid) {
-                foreach (self::finalise_transaction($uuid) as $mutask) {
-                    $result[$mutask->id] = $mutask;
-                }
-            }
-            return $result;
-        }
-
-        $sql = "SELECT DISTINCT m.id, m.classname, m.itemid
-                  FROM {tool_mulib_mutask} m
-                  JOIN {tool_mulib_mutask_queue} q ON q.mutaskid = m.id
-                 WHERE q.transactionuuid = :uuid";
-        $mutasks = $DB->get_records_sql($sql, ['uuid' => $transactionuuid]);
-        if (!$mutasks) {
-            return [];
         }
         $DB->execute(
             "UPDATE {tool_mulib_mutask_queue}
@@ -466,7 +444,26 @@ final class dequeuer {
               WHERE transactionuuid = :uuid",
             ['now' => self::now(), 'uuid' => $transactionuuid]
         );
-        return $mutasks;
+    }
+
+    /**
+     * Finalise entries of committed transactions that were not finalised by their process.
+     *
+     * Entries visible outside of transactions with READ COMMITTED isolation were committed.
+     * The process that created them may still reuse them in its next transaction until it finalises
+     * them, so only entries older than TRANSACTION_TIMEOUT are finalised here, no process
+     * keeps them that long unless it was killed.
+     */
+    public static function finalise_stale_transactions(): void {
+        global $DB;
+
+        $now = self::now();
+        $DB->execute(
+            "UPDATE {tool_mulib_mutask_queue}
+                SET transactionuuid = NULL, timeeffective = :now
+              WHERE transactionuuid IS NOT NULL AND timecreated < :cutoff",
+            ['now' => $now, 'cutoff' => $now - self::TRANSACTION_TIMEOUT]
+        );
     }
 
     /**

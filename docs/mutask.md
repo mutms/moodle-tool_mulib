@@ -106,15 +106,19 @@ Rules for `execute()`:
 
 ## Producers
 
-- `\core\di::get(\tool_mulib\mutask_requests::class)->process($classname, $itemid, $subitemid)` -
-  recommended way to request processing of idempotent tasks as soon as possible. Nothing is added
-  when an unclaimed queued entry already covers the request (same subitem or full run).
+All producers, dequeuing from plugin code and status queries use the manager service
+`$manager = \core\di::get(\tool_mulib\mutask_manager::class)`, class names are passed as `X::class`.
+
+- `$manager->process_idempotent($classname, $itemid, $subitemid)` - recommended way to request processing
+  of idempotent tasks as soon as possible. Nothing is added when an unclaimed queued entry
+  already covers the request (same subitem or full run).
   Inside transactions the request is written immediately and committed or rolled back together
   with the change; the entry is tagged with a UUIDv7 of the transaction (`transactionuuid`),
   repeated requests of the same transaction reuse it and dequeuers ignore it. Core has no commit
-  hooks, so the next request, `queue()` or shutdown outside of the transaction finalises it
-  (clears the UUID, makes it effective now and queues adhoc processing); the sweeper finalises
-  any committed entries left behind - entries visible to it were committed (READ COMMITTED).
+  hooks, so the next manager call or shutdown outside of the transaction finalises it
+  (clears the UUID, makes it effective now and queues adhoc processing). The process may reuse
+  the entries in its next transaction until then, so the sweeper finalises only committed entries
+  left behind by killed processes, after one hour (`dequeuer::TRANSACTION_TIMEOUT`).
   Web requests buffer by default and write everything at the end of the request, the dequeuer
   buffers during each task run and writes after it, other CLI and cron bulk operations call
   `start_buffering()` first. `flush()` writes the buffer and stops buffering,
@@ -124,23 +128,23 @@ Rules for `execute()`:
   Remaining buffers are flushed during shutdown (the normal case in web requests), unless
   a transaction was left open - then they are dropped with an error log entry, the items get
   synchronised later anyway.
-- `queue($itemid, $subitemid)` - idempotent tasks, low level. Always inserts a new entry
-  effective immediately, one run covers all pending entries. Cron code uses it when the entries
-  are processed by its own `dequeue()`.
-- `queue($itemid, $subitemid, $data, $timeeffective, $timetoignore)` - jobs. May be called
-  inside transactions, the entry is rolled back together with other changes. Entries not
-  started before `timetoignore` are never processed. Future jobs may be pre-created by
-  producers, change them with `cancel()` and a new `queue()`.
-- `process_asap($itemid, $subitemid, $data)` - `queue()` plus one adhoc task processing
-  the item as soon as possible, for jobs; idempotent tasks use `requests`, which call it
-  with the deduplication and transaction handling described above (`queue_idempotent()`).
-- `dequeue($itemid)` - process entries of the class, supposed to be called only
+- `$manager->queue_idempotent($classname, $itemid, $subitemid)` - idempotent tasks without adhoc processing,
+  deduplicated and transaction aware like `process_idempotent()`. Cron code uses it when the entries
+  are processed by its own `dequeue()` right after.
+- `$manager->queue_job($classname, $itemid, $subitemid, $data, $timeeffective, $timetoignore)` - jobs.
+  May be called inside transactions, the entry is rolled back together with other changes.
+  Entries not started before `timetoignore` are never processed. Future jobs may be pre-created by
+  producers, change them with `cancel_job()` and a new `queue_job()`.
+- `$manager->process_job($classname, $itemid, $subitemid, $data)` - `queue_job()` plus one adhoc
+  task processing the item as soon as possible.
+- `$manager->dequeue($classname, $itemid)` - process entries of the class, supposed to be called only
   from Moodle cron tasks of the plugin, usually scheduled tasks that queue their periodic work.
   No new entry is started after the site setting `tool_mulib/mutaskmaxtime`.
-- `cancel($queueid)` - cancel a queued entry that was not started yet.
-- `get_last_clean_run($itemid, $subitemid)` - start time of the last successful run covering
-  the item or subitem.
-- `is_pending($itemid)` - true if the item has a queued or running entry, for status displays.
+- `$manager->cancel_job($classname, $queueid)` - cancel a queued job that was not started yet.
+- `$manager->get_last_clean_run($classname, $itemid, $subitemid)` - start time of the last
+  successful run covering the item or subitem.
+- `$manager->is_pending($classname, $itemid)` - true if the item has a queued or running entry,
+  for status displays.
 
 Mutask never schedules anything by itself, never retries and does not know anything about tenants.
 Due entries are processed however late, backlogs after outages are an operational problem
@@ -152,7 +156,7 @@ Event observers are the typical producers of idempotent requests, they only map 
 to an item and request processing:
 
     public static function cohort_member_added(\core\event\cohort_member_added $event): void {
-        \core\di::get(\tool_mulib\mutask_requests::class)->process(sync::class, $event->objectid);
+        \core\di::get(\tool_mulib\mutask_manager::class)->process_idempotent(sync::class, $event->objectid);
     }
 
 The observer stays cheap and a failing synchronisation cannot break the code that triggered
@@ -163,7 +167,8 @@ or not, inside transactions the request is committed or rolled back together wit
 ## Dequeuers
 
 - Scheduled tasks of plugins, usually filtered to their own class.
-- Adhoc task `tool_mulib\task\mutask_process_asap` started by `process_asap()`.
+- Adhoc task `tool_mulib\task\mutask_process_asap` started by `process_idempotent()`, `process_job()`
+  and transaction finalisation.
 - Scheduled task "Sweep advanced task queue" (`tool_mulib\task\mutask_sweep`), every 20 minutes
   by default, processes the oldest due entries of all classes for at most
   `tool_mulib/mutaskmaxtime`. It occupies one cron runner for that time.
@@ -219,7 +224,8 @@ lost and coverage does not depend on clocks.
 
 All times come from `\core\clock`. Multi-node sites must run NTP like the rest of Moodle.
 Correctness does not depend on clocks: coverage is by visibility, ownership by claim equality
-and ties are ordered by `id`; clock skew only shifts due times.
+and ties are ordered by `id`; clock skew only shifts due times and the one hour timeout
+of unfinalised transaction entries.
 
 ## Cleanup
 

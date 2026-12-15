@@ -19,6 +19,7 @@
 
 namespace tool_mulib\phpunit\task;
 
+use tool_mulib\mutask_manager;
 use tool_mulib\task\mutask_process_asap;
 use tool_mulib\tests\mutask\idempotent_fixture;
 use tool_mulib\tests\mutask\job_fixture;
@@ -57,10 +58,17 @@ final class mutask_process_asap_test extends \advanced_testcase {
     public function test_execute(): void {
         global $DB;
 
-        $job1 = job_fixture::queue(1);
-        $job2 = job_fixture::queue(2);
-        $job3 = job_fixture::process_asap(1, 5);
-        $idem = idempotent_fixture::queue(1);
+        $job1 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        $job2 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 2);
+        $job3 = \core\di::get(mutask_manager::class)->process_job(job_fixture::class, 1, 5);
+        \core\di::get(mutask_manager::class)->queue_idempotent(idempotent_fixture::class, 1);
+        $idem = $DB->get_field_sql(
+            "SELECT q.id
+               FROM {tool_mulib_mutask_queue} q
+               JOIN {tool_mulib_mutask} m ON m.id = q.mutaskid
+              WHERE m.classname = :classname",
+            ['classname' => idempotent_fixture::class]
+        );
 
         ob_start();
         $this->runAdhocTasks(mutask_process_asap::class);

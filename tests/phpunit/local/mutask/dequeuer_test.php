@@ -19,6 +19,7 @@
 
 namespace tool_mulib\phpunit\local\mutask;
 
+use tool_mulib\mutask_manager;
 use tool_mulib\local\mulib;
 use tool_mulib\local\mutask\dequeuer;
 use tool_mulib\tests\mutask\idempotent_fixture;
@@ -49,6 +50,26 @@ final class dequeuer_test extends \advanced_testcase {
         idempotent_fixture::reset();
         job_fixture::reset();
         parent::tearDown();
+    }
+
+    /**
+     * Insert idempotent entry directly, the manager would merge duplicate requests.
+     *
+     * @param int $itemid
+     * @param int|null $subitemid
+     * @return int queue entry id
+     */
+    private function insert_idempotent(int $itemid, ?int $subitemid = null): int {
+        global $DB, $USER;
+        $mutask = \tool_mulib\local\mutask\queue::get_mutask_record(idempotent_fixture::class, $itemid, true);
+        $now = \core\di::get(\core\clock::class)->time();
+        return (int)$DB->insert_record('tool_mulib_mutask_queue', [
+            'mutaskid' => $mutask->id,
+            'subitemid' => $subitemid,
+            'timecreated' => $now,
+            'usercreated' => (isloggedin() && !isguestuser()) ? $USER->id : null,
+            'timeeffective' => $now,
+        ]);
     }
 
     /**
@@ -114,10 +135,10 @@ final class dequeuer_test extends \advanced_testcase {
 
         $clock = $this->mock_clock_with_frozen(100000);
 
-        $id1 = job_fixture::queue(1, null, ['n' => 1]);
-        $id2 = job_fixture::queue(1, 3, ['n' => 2], 99000);
-        $id3 = job_fixture::queue(1, null, ['n' => 3], 100100);
-        $id4 = job_fixture::queue(1, null, ['n' => 4], 99000, 99500);
+        $id1 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1, null, ['n' => 1]);
+        $id2 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1, 3, ['n' => 2], 99000);
+        $id3 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1, null, ['n' => 3], 100100);
+        $id4 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1, null, ['n' => 4], 99000, 99500);
 
         $result = $this->dequeue();
         $this->assertSame(2, $result->executed);
@@ -161,13 +182,13 @@ final class dequeuer_test extends \advanced_testcase {
 
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
-        $s1 = idempotent_fixture::queue(1, 5);
-        $s2 = idempotent_fixture::queue(1, 5);
-        $s3 = idempotent_fixture::queue(1, 6);
+        $s1 = $this->insert_idempotent(1, 5);
+        $s2 = $this->insert_idempotent(1, 5);
+        $s3 = $this->insert_idempotent(1, 6);
         $this->setUser(null);
-        $f1 = idempotent_fixture::queue(1);
-        $f2 = idempotent_fixture::queue(1);
-        $o1 = idempotent_fixture::queue(2, 5);
+        $f1 = $this->insert_idempotent(1);
+        $f2 = $this->insert_idempotent(1);
+        $o1 = $this->insert_idempotent(2, 5);
 
         // Full run covers all entries of the item.
         $result = $this->dequeue(idempotent_fixture::class, 1);
@@ -188,9 +209,9 @@ final class dequeuer_test extends \advanced_testcase {
         // Subitem run covers only the same subitem.
         idempotent_fixture::$calls = [];
         $clock->bump(10);
-        $s4 = idempotent_fixture::queue(1, 5);
-        $s5 = idempotent_fixture::queue(1, 5);
-        $s6 = idempotent_fixture::queue(1, 6);
+        $s4 = $this->insert_idempotent(1, 5);
+        $s5 = $this->insert_idempotent(1, 5);
+        $s6 = $this->insert_idempotent(1, 6);
         $result = $this->dequeue(idempotent_fixture::class, 1, 1);
         $this->assertSame(1, $result->executed);
         $this->assertSame([
@@ -207,23 +228,53 @@ final class dequeuer_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('tool_mulib_mutask_queue', ['timedequeued' => null]));
     }
 
+    public function test_dequeue_transaction_entries(): void {
+        global $DB;
+
+        $clock = $this->mock_clock_with_frozen(100000);
+
+        // Entries of other processes are ignored until they are finalised or stale.
+        $id1 = $this->insert_idempotent(1);
+        $id2 = $this->insert_idempotent(2);
+        $DB->set_field('tool_mulib_mutask_queue', 'transactionuuid', \tool_mulib\local\mulib::uuid7(), ['id' => $id1]);
+        $result = $this->dequeue(idempotent_fixture::class);
+        $this->assertSame(1, $result->executed);
+        $this->assertSame([2], array_column(idempotent_fixture::$calls, 'itemid'));
+        $this->assertNotNull($DB->get_field('tool_mulib_mutask_queue', 'transactionuuid', ['id' => $id1]));
+        $this->assertNotNull($DB->get_field('tool_mulib_mutask_queue', 'timedequeued', ['id' => $id2]));
+
+        $clock->bump(dequeuer::TRANSACTION_TIMEOUT + 1);
+        $result = $this->dequeue(idempotent_fixture::class);
+        $this->assertSame(1, $result->executed);
+        $this->assertSame([2, 1], array_column(idempotent_fixture::$calls, 'itemid'));
+        $this->assertNull($DB->get_field('tool_mulib_mutask_queue', 'transactionuuid', ['id' => $id1]));
+
+        // Entries of the last transaction of this process are finalised.
+        $transaction = $DB->start_delegated_transaction();
+        \core\di::get(mutask_manager::class)->queue_idempotent(idempotent_fixture::class, 3);
+        $transaction->allow_commit();
+        $result = $this->dequeue(idempotent_fixture::class);
+        $this->assertSame(1, $result->executed);
+        $this->assertSame([2, 1, 3], array_column(idempotent_fixture::$calls, 'itemid'));
+    }
+
     public function test_dequeue_subitem_limit(): void {
         global $DB;
 
         $this->mock_clock_with_frozen(100000);
         idempotent_fixture::$subitemlimit = 2;
 
-        idempotent_fixture::queue(1, 1);
-        idempotent_fixture::queue(1, 2);
+        $this->insert_idempotent(1, 1);
+        $this->insert_idempotent(1, 2);
         $result = $this->dequeue(idempotent_fixture::class, 1, 1);
         $this->assertSame(1, $result->executed);
         $this->assertSame(1, idempotent_fixture::$calls[0]['subitemid']);
         $this->dequeue();
 
         idempotent_fixture::$calls = [];
-        idempotent_fixture::queue(1, 1);
-        idempotent_fixture::queue(1, 2);
-        idempotent_fixture::queue(1, 3);
+        $this->insert_idempotent(1, 1);
+        $this->insert_idempotent(1, 2);
+        $this->insert_idempotent(1, 3);
         $result = $this->dequeue();
         $this->assertSame(1, $result->executed);
         $this->assertSame([
@@ -238,9 +289,9 @@ final class dequeuer_test extends \advanced_testcase {
     public function test_dequeue_filters_and_order(): void {
         $clock = $this->mock_clock_with_frozen(100000);
 
-        job_fixture::queue(2, null, null, 99000);
-        job_fixture::queue(1, null, null, 99500);
-        idempotent_fixture::queue(1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 2, null, null, 99000);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1, null, null, 99500);
+        $this->insert_idempotent(1);
 
         $result = $this->dequeue(job_fixture::class, 1);
         $this->assertSame(1, $result->executed);
@@ -264,7 +315,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $mutask = $DB->get_record('tool_mulib_mutask', ['classname' => job_fixture::class]);
         $claim = mulib::uuid7();
         $DB->update_record('tool_mulib_mutask', ['id' => $mutask->id, 'claim' => $claim, 'timeclaimexpires' => 100000]);
@@ -281,8 +332,8 @@ final class dequeuer_test extends \advanced_testcase {
 
         $clock = $this->mock_clock_with_frozen(100000);
 
-        $id1 = job_fixture::queue(1);
-        $id2 = job_fixture::queue(1);
+        $id1 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        $id2 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $mutask = $DB->get_record('tool_mulib_mutask', ['classname' => job_fixture::class]);
         $oldclaim = mulib::uuid7();
         $DB->update_record('tool_mulib_mutask', ['id' => $mutask->id, 'claim' => $oldclaim, 'timeclaimexpires' => 100000]);
@@ -307,7 +358,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $clock = $this->mock_clock_with_frozen(100000);
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $mutask = $DB->get_record('tool_mulib_mutask', ['classname' => job_fixture::class]);
         $oldclaim = mulib::uuid7();
         $DB->update_record('tool_mulib_mutask', ['id' => $mutask->id, 'claim' => $oldclaim, 'timeclaimexpires' => 99000]);
@@ -334,8 +385,8 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        $id1 = job_fixture::queue(1);
-        $id2 = job_fixture::queue(1);
+        $id1 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        $id2 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         job_fixture::$behaviour = 'exception';
 
         // Failure does not stop processing of other entries.
@@ -371,7 +422,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         job_fixture::$behaviour = 'transaction';
         $result = $this->dequeue();
         $this->assertDebuggingCalled('Mutask ' . job_fixture::class . ' left open transaction');
@@ -387,7 +438,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         job_fixture::$callback = function () use ($DB): void {
             $DB->start_delegated_transaction();
             throw new \core\exception\coding_exception('failure in transaction');
@@ -405,8 +456,8 @@ final class dequeuer_test extends \advanced_testcase {
         $this->mock_clock_with_frozen(100000);
         $user = $this->getDataGenerator()->create_user();
 
-        $id1 = job_fixture::queue(1);
-        $id2 = job_fixture::queue(1);
+        $id1 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        $id2 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         job_fixture::$callback = function () use ($user): void {
             if (count(job_fixture::$calls) === 1) {
                 \core\session\manager::set_user($user);
@@ -431,7 +482,7 @@ final class dequeuer_test extends \advanced_testcase {
         $this->mock_clock_with_frozen(100000);
         $user = $this->getDataGenerator()->create_user();
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         job_fixture::$callback = function () use ($user): void {
             \core\cron::setup_user($user);
             throw new \core\exception\coding_exception('failure as other user');
@@ -448,14 +499,14 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        job_fixture::queue(1);
-        job_fixture::queue(2);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 2);
         $counts = [];
         job_fixture::$callback = function () use ($DB, &$counts): void {
-            $requests = \core\di::get(\tool_mulib\mutask_requests::class);
-            $requests->process(idempotent_fixture::class, 7, 3);
-            $requests->process(idempotent_fixture::class, 7, 3);
-            $requests->process(idempotent_fixture::class, 7);
+            $requests = \core\di::get(mutask_manager::class);
+            $requests->process_idempotent(idempotent_fixture::class, 7, 3);
+            $requests->process_idempotent(idempotent_fixture::class, 7, 3);
+            $requests->process_idempotent(idempotent_fixture::class, 7);
             $counts[] = $DB->count_records('tool_mulib_mutask_queue', ['timedequeued' => null, 'claim' => null]);
             if (count($counts) === 2) {
                 throw new \core\exception\coding_exception('failure after requests');
@@ -480,14 +531,14 @@ final class dequeuer_test extends \advanced_testcase {
 
         $clock = $this->mock_clock_with_frozen(100000);
 
-        $id1 = job_fixture::queue(1);
-        $id2 = job_fixture::queue(1);
+        $id1 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        $id2 = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $new = [];
         job_fixture::$callback = function () use ($clock, &$new): void {
             // Time passes during the run, new entries are not processed by this dequeuing.
             $clock->bump(10);
             if (count($new) < 3) {
-                $new[] = job_fixture::queue(1);
+                $new[] = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
             }
         };
         $result = $this->dequeue();
@@ -509,7 +560,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        job_fixture::queue(1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $expires = null;
         job_fixture::$callback = function () use ($DB, &$expires): void {
             $expires = $DB->get_field('tool_mulib_mutask', 'timeclaimexpires', ['classname' => job_fixture::class]);
@@ -524,7 +575,7 @@ final class dequeuer_test extends \advanced_testcase {
     public function test_get_claim(): void {
         global $DB;
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $claim = null;
         job_fixture::$callback = function (job_fixture $task) use (&$claim): void {
             $claim = (new \ReflectionMethod($task, 'get_claim'))->invoke($task);
@@ -539,7 +590,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $clock = $this->mock_clock_with_frozen(100000);
 
-        job_fixture::queue(1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $expires = [];
         job_fixture::$callback = function (job_fixture $task) use ($DB, $clock, &$expires): void {
             $method = new \ReflectionMethod($task, 'extend_time_limit');
@@ -565,7 +616,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $this->mock_clock_with_frozen(100000);
 
-        $id = job_fixture::queue(1);
+        $id = \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         job_fixture::$behaviour = 'lostclaim';
         $result = $this->dequeue(null, null, 1);
         $this->assertSame(0, $result->executed);
@@ -584,7 +635,7 @@ final class dequeuer_test extends \advanced_testcase {
 
         $mutaskid = $DB->insert_record('tool_mulib_mutask', ['component' => 'tool_mulib', 'classname' => 'tool_mulib\\mutask\\missing', 'itemid' => 0, 'idempotent' => 0]);
         $DB->insert_record('tool_mulib_mutask_queue', ['mutaskid' => $mutaskid, 'timecreated' => 100000, 'timeeffective' => 100000]);
-        job_fixture::queue(1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
 
         $result = $this->dequeue();
         $this->assertSame(1, $result->executed);
@@ -594,7 +645,7 @@ final class dequeuer_test extends \advanced_testcase {
     public function test_errorlog(): void {
         $this->mock_clock_with_frozen(100000);
 
-        job_fixture::queue(1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
         $trace = new \progress_trace_buffer(new \text_progress_trace(), false);
         dequeuer::dequeue(null, null, 60, null, $trace);
         $output = $trace->get_buffer();
@@ -614,12 +665,12 @@ final class dequeuer_test extends \advanced_testcase {
         $this->assertNull($status->nexteffective);
         $this->assertSame([], $status->classes);
 
-        job_fixture::queue(1);
-        job_fixture::queue(1);
-        job_fixture::queue(2);
-        job_fixture::queue(3, null, null, 100500);
-        job_fixture::queue(3, null, null, 99000, 99500);
-        idempotent_fixture::queue(1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 1);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 2);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 3, null, null, 100500);
+        \core\di::get(mutask_manager::class)->queue_job(job_fixture::class, 3, null, null, 99000, 99500);
+        $this->insert_idempotent(1);
         $DB->update_record('tool_mulib_mutask', [
             'id' => $DB->get_field('tool_mulib_mutask', 'id', ['classname' => job_fixture::class, 'itemid' => 2]),
             'claim' => mulib::uuid7(),

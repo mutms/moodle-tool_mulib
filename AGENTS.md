@@ -126,10 +126,11 @@ Each of these cost a debugging round when the plugins were migrated from moodlef
 - `mutask` - base class of MuTMS tasks in `<component>\mutask\`, see `docs/mutask.md`. Use it instead of
   Moodle locks and bespoke adhoc tasks for recalculations and jobs: one claim per class and item
   (UUIDv7 in `tool_mulib_mutask`), queue and history in `tool_mulib_mutask_queue`. Idempotent tasks
-  merge entries and cover subitems, jobs run each entry once. Idempotent requests go through
-  `\core\di::get(mutask_requests::class)->process()` (buffering for bulk, deduplicated against queued
-  entries, inside transactions tagged with `transactionuuid` until finalised after commit), jobs use `queue()` or
-  `process_asap()`, scheduled tasks call `dequeue()`. Never retried, never
+  merge entries and cover subitems, jobs run each entry once. Everything outside a run goes through
+  the DI service `\core\di::get(mutask_manager::class)`: idempotent requests `process_idempotent()` (buffering for bulk,
+  deduplicated against queued entries, inside transactions tagged with `transactionuuid` until finalised after
+  commit) or `queue_idempotent()` before own `dequeue()` in cron, jobs `queue_job()` / `process_job()` / `cancel_job()`,
+  status `is_pending()` / `get_last_clean_run()`. Never retried, never
   scheduled by mutask itself. Processing is in `local\mutask\dequeuer`, failures are recorded
   and processing continues. CLI `cli/mutask_dequeue.php` with `--json --status` for orchestrators.
   PHPUnit tests need `preventResetByRollback()`. UI calls them "advanced tasks", never MuTMS (white labelling):

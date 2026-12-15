@@ -20,6 +20,7 @@
 
 namespace tool_mulib\phpunit\privacy;
 
+use tool_mulib\mutask_manager;
 use tool_mulib\privacy\provider;
 use core_privacy\local\request\writer;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -158,10 +159,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user2 = $generator->create_user();
         $syscontext = \context_system::instance();
         $this->setUser($user1);
-        \tool_mulib\tests\mutask\job_fixture::queue(1);
-        \tool_mulib\tests\mutask\job_fixture::queue(2);
+        \core\di::get(mutask_manager::class)->queue_job(\tool_mulib\tests\mutask\job_fixture::class, 1);
+        \core\di::get(mutask_manager::class)->queue_job(\tool_mulib\tests\mutask\job_fixture::class, 2);
         $this->setUser($user2);
-        \tool_mulib\tests\mutask\job_fixture::queue(3);
+        \core\di::get(mutask_manager::class)->queue_job(\tool_mulib\tests\mutask\job_fixture::class, 3);
         $this->setUser(null);
 
         $subcontexts = [get_string('privacy:metadata:tool_mulib_mutask_queue:tableexplanation', 'tool_mulib')];
