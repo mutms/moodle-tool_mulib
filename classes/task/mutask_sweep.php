@@ -23,7 +23,8 @@ use tool_mulib\local\mutask\dequeuer;
 /**
  * Sweep mutask queue, processing the oldest due entries of all task classes.
  *
- * This catches up with whatever the scheduled tasks of plugins and adhoc dequeuing left behind.
+ * This catches up with whatever the scheduled tasks of plugins and adhoc dequeuing left behind,
+ * including idempotent entries of committed transactions that were not finalised.
  *
  * @package    tool_mulib
  * @copyright  2026 Petr Skoda
@@ -43,6 +44,10 @@ final class mutask_sweep extends \core\task\scheduled_task {
      * Process due entries.
      */
     public function execute() {
+        $finalised = dequeuer::finalise_transaction(null);
+        if ($finalised) {
+            mtrace('Finalised mutask transaction entries of items: ' . count($finalised));
+        }
         $result = dequeuer::dequeue(null, null, dequeuer::get_cron_max_time(), null, new \text_progress_trace());
         mtrace("Executed mutask entries: {$result->executed}, failed: {$result->failed}");
     }

@@ -197,6 +197,7 @@
         <FIELD NAME="timedequeued" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Entry left the queue and must never be processed again; without claim it was not executed, for example cancelled or covered by an idempotent run; NULL means still queued"/>
         <FIELD NAME="errorjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Error details of a failed run, NULL means no error; failed entries are never retried"/>
         <FIELD NAME="debugjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Debug information from the task class"/>
+        <FIELD NAME="transactionuuid" TYPE="char" LENGTH="36" NOTNULL="false" SEQUENCE="false" COMMENT="UUIDv7 of the database transaction that created or touched the idempotent entry, entries are ignored by dequeuers until it is cleared after commit"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -208,6 +209,7 @@
         <INDEX NAME="mutaskid-subitemid-timestarted" UNIQUE="false" FIELDS="mutaskid, subitemid, timestarted" COMMENT="Lookup of last clean run"/>
         <INDEX NAME="mutaskid-timedequeued-timeeffective" UNIQUE="false" FIELDS="mutaskid, timedequeued, timeeffective" COMMENT="Lookup of due entries of one task"/>
         <INDEX NAME="claim" UNIQUE="true" FIELDS="claim"/>
+        <INDEX NAME="transactionuuid" UNIQUE="false" FIELDS="transactionuuid" COMMENT="Finalisation of committed transactions"/>
       </INDEXES>
     </TABLE>
   </TABLES>

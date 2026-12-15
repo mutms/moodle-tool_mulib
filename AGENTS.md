@@ -127,7 +127,8 @@ Each of these cost a debugging round when the plugins were migrated from moodlef
   Moodle locks and bespoke adhoc tasks for recalculations and jobs: one claim per class and item
   (UUIDv7 in `tool_mulib_mutask`), queue and history in `tool_mulib_mutask_queue`. Idempotent tasks
   merge entries and cover subitems, jobs run each entry once. Idempotent requests go through
-  `\core\di::get(mutask_requests::class)->process()` (buffering for bulk), jobs use `queue()` or
+  `\core\di::get(mutask_requests::class)->process()` (buffering for bulk, deduplicated against queued
+  entries, inside transactions tagged with `transactionuuid` until finalised after commit), jobs use `queue()` or
   `process_asap()`, scheduled tasks call `dequeue()`. Never retried, never
   scheduled by mutask itself. Processing is in `local\mutask\dequeuer`, failures are recorded
   and processing continues. CLI `cli/mutask_dequeue.php` with `--json --status` for orchestrators.

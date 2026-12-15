@@ -107,8 +107,14 @@ Rules for `execute()`:
 ## Producers
 
 - `\core\di::get(\tool_mulib\mutask_requests::class)->process($classname, $itemid, $subitemid)` -
-  recommended way to request processing of idempotent tasks as soon as possible. Inside transactions
-  the request is written immediately and committed or rolled back together with the change.
+  recommended way to request processing of idempotent tasks as soon as possible. Nothing is added
+  when an unclaimed queued entry already covers the request (same subitem or full run).
+  Inside transactions the request is written immediately and committed or rolled back together
+  with the change; the entry is tagged with a UUIDv7 of the transaction (`transactionuuid`),
+  repeated requests of the same transaction reuse it and dequeuers ignore it. Core has no commit
+  hooks, so the next request, `queue()` or shutdown outside of the transaction finalises it
+  (clears the UUID, makes it effective now and queues adhoc processing); the sweeper finalises
+  any committed entries left behind - entries visible to it were committed (READ COMMITTED).
   Web requests buffer by default and write everything at the end of the request, the dequeuer
   buffers during each task run and writes after it, other CLI and cron bulk operations call
   `start_buffering()` first. `flush()` writes the buffer and stops buffering,
@@ -126,7 +132,8 @@ Rules for `execute()`:
   started before `timetoignore` are never processed. Future jobs may be pre-created by
   producers, change them with `cancel()` and a new `queue()`.
 - `process_asap($itemid, $subitemid, $data)` - `queue()` plus one adhoc task processing
-  the item as soon as possible, for jobs; idempotent tasks use `requests`.
+  the item as soon as possible, for jobs; idempotent tasks use `requests`, which call it
+  with the deduplication and transaction handling described above (`queue_idempotent()`).
 - `dequeue($itemid)` - process entries of the class, supposed to be called only
   from Moodle cron tasks of the plugin, usually scheduled tasks that queue their periodic work.
   No new entry is started after the site setting `tool_mulib/mutaskmaxtime`.

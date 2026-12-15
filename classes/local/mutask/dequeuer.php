@@ -135,7 +135,7 @@ final class dequeuer {
             "SELECT m.id, m.classname, m.itemid, m.claim, m.timeclaimexpires, MIN(q.timeeffective) AS firstdue
                FROM {tool_mulib_mutask} m
                JOIN {tool_mulib_mutask_queue} q ON q.mutaskid = m.id
-              WHERE q.timedequeued IS NULL AND q.claim IS NULL AND q.timeeffective <= :cutoff
+              WHERE q.timedequeued IS NULL AND q.claim IS NULL AND q.transactionuuid IS NULL AND q.timeeffective <= :cutoff
                     AND (q.timetoignore IS NULL OR q.timetoignore > :duenow)
                     AND (m.claim IS NULL OR m.timeclaimexpires < :now)
                     /* classname */ /* itemid */ /* skipped */
@@ -244,7 +244,7 @@ final class dequeuer {
                 "UPDATE {tool_mulib_mutask_queue}
                     SET timedequeued = :now
                   WHERE mutaskid = :mutaskid AND id <> :id AND claim IS NULL AND timedequeued IS NULL
-                        /* subitem */",
+                        AND transactionuuid IS NULL /* subitem */",
                 ['now' => $now, 'mutaskid' => $mutask->id, 'id' => $entry->id]
             );
             if ($entry->subitemid === null) {
@@ -370,7 +370,8 @@ final class dequeuer {
         $oldestsql = "SELECT q.*
                         FROM {tool_mulib_mutask_queue} q
                        WHERE q.mutaskid = :mutaskid
-                             AND q.timedequeued IS NULL AND q.claim IS NULL AND q.timeeffective <= :cutoff
+                             AND q.timedequeued IS NULL AND q.claim IS NULL AND q.transactionuuid IS NULL
+                             AND q.timeeffective <= :cutoff
                              AND (q.timetoignore IS NULL OR q.timetoignore > :duenow)
                     ORDER BY q.timeeffective ASC, q.id ASC";
 
@@ -382,7 +383,8 @@ final class dequeuer {
         $sql = "SELECT q.*
                   FROM {tool_mulib_mutask_queue} q
                  WHERE q.mutaskid = :mutaskid AND q.subitemid IS NULL
-                       AND q.timedequeued IS NULL AND q.claim IS NULL AND q.timeeffective <= :cutoff
+                       AND q.timedequeued IS NULL AND q.claim IS NULL AND q.transactionuuid IS NULL
+                       AND q.timeeffective <= :cutoff
                        AND (q.timetoignore IS NULL OR q.timetoignore > :duenow)
               ORDER BY q.timeeffective ASC, q.id ASC";
         $records = $DB->get_records_sql($sql, $params, 0, 1);
@@ -395,7 +397,8 @@ final class dequeuer {
             $sql = "SELECT COUNT(DISTINCT q.subitemid)
                       FROM {tool_mulib_mutask_queue} q
                      WHERE q.mutaskid = :mutaskid
-                           AND q.timedequeued IS NULL AND q.claim IS NULL AND q.timeeffective <= :cutoff
+                           AND q.timedequeued IS NULL AND q.claim IS NULL AND q.transactionuuid IS NULL
+                           AND q.timeeffective <= :cutoff
                            AND (q.timetoignore IS NULL OR q.timetoignore > :duenow)";
             if ($DB->count_records_sql($sql, $params) > $limit) {
                 // Too many subitems, one full run covers all of them.
@@ -415,6 +418,55 @@ final class dequeuer {
 
         $records = $DB->get_records_sql($oldestsql, $params, 0, 1);
         return $records ? reset($records) : null;
+    }
+
+    /**
+     * Finalise queue entries of committed transactions, they become visible to dequeuers.
+     *
+     * All dequeuers run outside of transactions with READ COMMITTED isolation,
+     * entries visible to them were committed. Entries locked by a transaction that reuses them
+     * are finalised after its commit.
+     *
+     * @param string|null $transactionuuid null means all visible transactions
+     * @return \stdClass[] mutask records (id, classname, itemid) with finalised entries
+     */
+    public static function finalise_transaction(?string $transactionuuid): array {
+        global $DB;
+
+        if ($DB->is_transaction_started()) {
+            throw new \core\exception\coding_exception('Mutask transactions cannot be finalised inside transactions');
+        }
+
+        if ($transactionuuid === null) {
+            $uuids = $DB->get_fieldset_sql(
+                "SELECT DISTINCT transactionuuid
+                   FROM {tool_mulib_mutask_queue}
+                  WHERE transactionuuid IS NOT NULL"
+            );
+            $result = [];
+            foreach ($uuids as $uuid) {
+                foreach (self::finalise_transaction($uuid) as $mutask) {
+                    $result[$mutask->id] = $mutask;
+                }
+            }
+            return $result;
+        }
+
+        $sql = "SELECT DISTINCT m.id, m.classname, m.itemid
+                  FROM {tool_mulib_mutask} m
+                  JOIN {tool_mulib_mutask_queue} q ON q.mutaskid = m.id
+                 WHERE q.transactionuuid = :uuid";
+        $mutasks = $DB->get_records_sql($sql, ['uuid' => $transactionuuid]);
+        if (!$mutasks) {
+            return [];
+        }
+        $DB->execute(
+            "UPDATE {tool_mulib_mutask_queue}
+                SET transactionuuid = NULL, timeeffective = :now
+              WHERE transactionuuid = :uuid",
+            ['now' => self::now(), 'uuid' => $transactionuuid]
+        );
+        return $mutasks;
     }
 
     /**
@@ -464,7 +516,8 @@ final class dequeuer {
                        COUNT(DISTINCT CASE WHEN m.claim IS NULL OR m.timeclaimexpires < :now THEN m.id END) AS duemutasks
                   FROM {tool_mulib_mutask} m
                   JOIN {tool_mulib_mutask_queue} q ON q.mutaskid = m.id
-                 WHERE q.timedequeued IS NULL AND q.claim IS NULL AND q.timeeffective <= :duenow1
+                 WHERE q.timedequeued IS NULL AND q.claim IS NULL AND q.transactionuuid IS NULL
+                       AND q.timeeffective <= :duenow1
                        AND (q.timetoignore IS NULL OR q.timetoignore > :duenow2)
               GROUP BY m.classname";
         $rs = $DB->get_recordset_sql($sql, ['now' => $now, 'duenow1' => $now, 'duenow2' => $now]);
@@ -489,7 +542,8 @@ final class dequeuer {
         $sql = "SELECT m.classname, MIN(q.timeeffective) AS nexteffective
                   FROM {tool_mulib_mutask} m
                   JOIN {tool_mulib_mutask_queue} q ON q.mutaskid = m.id
-                 WHERE q.timedequeued IS NULL AND q.claim IS NULL AND q.timeeffective > :now1
+                 WHERE q.timedequeued IS NULL AND q.claim IS NULL AND q.transactionuuid IS NULL
+                       AND q.timeeffective > :now1
                        AND (q.timetoignore IS NULL OR q.timetoignore > q.timeeffective)
               GROUP BY m.classname";
         $rs = $DB->get_recordset_sql($sql, ['now1' => $now]);

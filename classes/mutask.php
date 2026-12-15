@@ -110,7 +110,9 @@ abstract class mutask {
      * Queue task execution.
      *
      * Idempotent tasks do not support data and their entries are effective immediately,
-     * use \tool_mulib\mutask_requests to merge duplicate requests.
+     * use \tool_mulib\mutask_requests to merge duplicate requests. This method always inserts
+     * a new entry, entries of idempotent tasks queued inside transactions are processed
+     * even if the transaction is still open.
      *
      * Jobs may be queued inside transactions, they are rolled back together with other changes.
      *
@@ -131,14 +133,9 @@ abstract class mutask {
         global $DB, $USER;
 
         static::validate_class();
+        self::validate_item($itemid, $subitemid);
+        \core\di::get(mutask_requests::class)->finalise_transaction();
         $now = self::now();
-
-        if ($itemid < 0) {
-            throw new \core\exception\invalid_parameter_exception('itemid must not be negative');
-        }
-        if ($subitemid !== null && $subitemid <= 0) {
-            throw new \core\exception\invalid_parameter_exception('subitemid must be null or positive');
-        }
 
         $datajson = null;
         if (static::is_idempotent()) {
@@ -180,19 +177,124 @@ abstract class mutask {
     /**
      * Add entry to queue and process it as soon as possible via adhoc task.
      *
-     * Use queue() instead in cron and bulk operations.
+     * Use queue() instead in cron and bulk operations. Idempotent tasks should use
+     * \tool_mulib\mutask_requests instead, requests are added via queue_idempotent().
      *
      * @param int $itemid
      * @param int|null $subitemid optional item limiting the run, null means full run
      * @param array|null $data job data, must be null for idempotent tasks
-     * @return int queue entry id
+     * @return int|null queue entry id, null if idempotent request did not add an entry that needs processing now
      */
-    final public static function process_asap(int $itemid = 0, ?int $subitemid = null, ?array $data = null): int {
-        $queueid = static::queue($itemid, $subitemid, $data);
+    final public static function process_asap(int $itemid = 0, ?int $subitemid = null, ?array $data = null): ?int {
+        if (static::is_idempotent()) {
+            if ($data !== null) {
+                throw new \core\exception\coding_exception('Idempotent mutask does not support data');
+            }
+            $queueid = static::queue_idempotent($itemid, $subitemid);
+        } else {
+            $queueid = static::queue($itemid, $subitemid, $data);
+        }
 
-        \tool_mulib\task\mutask_process_asap::queue_item(static::class, $itemid);
+        if ($queueid !== null) {
+            \tool_mulib\task\mutask_process_asap::queue_item(static::class, $itemid);
+        }
 
         return $queueid;
+    }
+
+    /**
+     * Request processing of idempotent task, use \tool_mulib\mutask_requests instead.
+     *
+     * Outside of transactions nothing is added if an unclaimed queued entry covers the request,
+     * any run that claims it later sees the already committed changes.
+     *
+     * Inside transactions the entry is tagged with the transaction UUID of mutask_requests,
+     * dequeuers ignore it until the UUID is cleared after commit (see mutask_requests::finalise_transaction()
+     * and the sweeper). Entries of the same transaction are reused, the update locks the entry until
+     * the end of the transaction, so that nobody may finalise it before our changes are committed.
+     *
+     * @param int $itemid
+     * @param int|null $subitemid null means full run
+     * @return int|null id of new entry that needs processing as soon as possible,
+     *      null if the request is covered by queued entry or it was made inside transaction
+     */
+    final public static function queue_idempotent(int $itemid = 0, ?int $subitemid = null): ?int {
+        global $DB, $USER;
+
+        static::validate_class();
+        if (!static::is_idempotent()) {
+            throw new \core\exception\coding_exception('Only idempotent mutasks can be requested');
+        }
+        self::validate_item($itemid, $subitemid);
+        $transactionuuid = \core\di::get(mutask_requests::class)->get_transaction_uuid();
+        $now = self::now();
+
+        $mutask = self::get_mutask_record($itemid, true);
+
+        $sql = new sql(
+            "SELECT q.id
+               FROM {tool_mulib_mutask_queue} q
+              WHERE q.mutaskid = :mutaskid AND q.claim IS NULL AND q.timedequeued IS NULL
+                    /* transaction */ /* subitem */
+           ORDER BY q.id ASC",
+            ['mutaskid' => $mutask->id]
+        );
+        if ($transactionuuid === null) {
+            $sql = $sql->replace_comment('transaction', 'AND q.transactionuuid IS NULL');
+        } else {
+            $sql = $sql->replace_comment('transaction', 'AND q.transactionuuid = :uuid', ['uuid' => $transactionuuid]);
+        }
+        if ($subitemid === null) {
+            $sql = $sql->replace_comment('subitem', 'AND q.subitemid IS NULL');
+        } else {
+            $sql = $sql->replace_comment(
+                'subitem',
+                'AND (q.subitemid IS NULL OR q.subitemid = :subitemid)',
+                ['subitemid' => $subitemid]
+            );
+        }
+        $records = $DB->get_records_sql($sql->sql, $sql->params, 0, 1);
+        $existing = $records ? reset($records) : null;
+
+        if ($existing && $transactionuuid === null) {
+            return null;
+        }
+
+        if ($existing) {
+            // Lock the entry until commit, the sweeper may have finalised it in the meantime.
+            $DB->execute(
+                "UPDATE {tool_mulib_mutask_queue}
+                    SET timeeffective = :now
+                  WHERE id = :id AND transactionuuid = :uuid AND claim IS NULL AND timedequeued IS NULL",
+                ['now' => $now, 'id' => $existing->id, 'uuid' => $transactionuuid]
+            );
+            $current = $DB->get_record(
+                'tool_mulib_mutask_queue',
+                ['id' => $existing->id],
+                'id, claim, timedequeued, transactionuuid'
+            );
+            if (
+                $current && $current->transactionuuid === $transactionuuid
+                && $current->claim === null && $current->timedequeued === null
+            ) {
+                return null;
+            }
+        }
+
+        $usercreated = (isloggedin() && !isguestuser()) ? (int)$USER->id : null;
+        $record = (object)[
+            'mutaskid' => $mutask->id,
+            'subitemid' => $subitemid,
+            'datajson' => null,
+            'timecreated' => $now,
+            'usercreated' => $usercreated,
+            'timeeffective' => $now,
+            'timetoignore' => null,
+            'transactionuuid' => $transactionuuid,
+        ];
+        $queueid = (int)$DB->insert_record('tool_mulib_mutask_queue', $record);
+
+        return ($transactionuuid === null) ? $queueid : null;
     }
 
     /**
@@ -434,6 +536,21 @@ abstract class mutask {
      */
     final public static function get_component(): string {
         return explode('\\', static::class)[0];
+    }
+
+    /**
+     * Validate item and subitem ids.
+     *
+     * @param int $itemid
+     * @param int|null $subitemid
+     */
+    private static function validate_item(int $itemid, ?int $subitemid): void {
+        if ($itemid < 0) {
+            throw new \core\exception\invalid_parameter_exception('itemid must not be negative');
+        }
+        if ($subitemid !== null && $subitemid <= 0) {
+            throw new \core\exception\invalid_parameter_exception('subitemid must be null or positive');
+        }
     }
 
     /**

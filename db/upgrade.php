@@ -252,5 +252,19 @@ function xmldb_tool_mulib_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026121253, 'tool', 'mulib');
     }
 
+    if ($oldversion < 2026121553) {
+        $table = new xmldb_table('tool_mulib_mutask_queue');
+        $field = new xmldb_field('transactionuuid', XMLDB_TYPE_CHAR, '36', null, null, null, null, 'debugjson');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $index = new xmldb_index('transactionuuid', XMLDB_INDEX_NOTUNIQUE, ['transactionuuid']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        upgrade_plugin_savepoint(true, 2026121553, 'tool', 'mulib');
+    }
+
     return true;
 }

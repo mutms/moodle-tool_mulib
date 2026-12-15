@@ -145,6 +145,142 @@ final class mutask_requests_test extends \advanced_testcase {
         $this->assertCount(1, $this->get_adhocs());
     }
 
+    /**
+     * Returns entries as [itemid, subitemid, hasuuid] arrays.
+     *
+     * @return array
+     */
+    private function get_uuid_entries(): array {
+        global $DB;
+        $sql = "SELECT q.id, m.itemid, q.subitemid, q.transactionuuid
+                  FROM {tool_mulib_mutask_queue} q
+                  JOIN {tool_mulib_mutask} m ON m.id = q.mutaskid
+              ORDER BY q.id ASC";
+        $result = [];
+        foreach ($DB->get_records_sql($sql) as $r) {
+            $result[] = [(int)$r->itemid, ($r->subitemid === null) ? null : (int)$r->subitemid, $r->transactionuuid !== null];
+        }
+        return $result;
+    }
+
+    public function test_process_deduplication(): void {
+        global $DB;
+
+        $requests = \core\di::get(mutask_requests::class);
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 1, 5);
+        $requests->process(idempotent_fixture::class, 2, 5);
+        $requests->process(idempotent_fixture::class, 2, 5);
+        $this->assertSame([[1, null], [2, 5]], $this->get_entries());
+        $this->assertCount(2, $this->get_adhocs());
+
+        $requests->start_buffering();
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 2, 5);
+        $requests->process(idempotent_fixture::class, 2, 6);
+        $requests->flush();
+        $this->assertSame([[1, null], [2, 5], [2, 6]], $this->get_entries());
+        $this->assertCount(3, $this->get_adhocs());
+
+        // Claimed entries do not cover new requests.
+        $DB->set_field('tool_mulib_mutask_queue', 'claim', \tool_mulib\local\mulib::uuid7(), ['subitemid' => null]);
+        $requests->process(idempotent_fixture::class, 1);
+        $this->assertSame([[1, null], [1, null], [2, 5], [2, 6]], $this->get_entries());
+        $this->assertCount(4, $this->get_adhocs());
+    }
+
+    public function test_transaction(): void {
+        global $DB;
+
+        $requests = \core\di::get(mutask_requests::class);
+        $this->assertNull($requests->get_transaction_uuid());
+
+        $transaction = $DB->start_delegated_transaction();
+        $uuid = $requests->get_transaction_uuid();
+        $this->assertNotNull($uuid);
+        $this->assertSame($uuid, $requests->get_transaction_uuid());
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 1, 5);
+        $requests->process(idempotent_fixture::class, 2, 5);
+        $requests->process(idempotent_fixture::class, 2, 5);
+        $requests->start_buffering();
+        $requests->process(idempotent_fixture::class, 2, 5);
+        $requests->process(idempotent_fixture::class, 2, 6);
+        $requests->flush();
+        $this->assertSame([[1, null, true], [2, 5, true], [2, 6, true]], $this->get_uuid_entries());
+        $this->assertSame([], $this->get_adhocs());
+        $this->assertSame(3, $DB->count_records('tool_mulib_mutask_queue', ['transactionuuid' => $uuid]));
+        $transaction->allow_commit();
+
+        // Dequeuers ignore entries until the transaction is finalised.
+        $this->assertSame(0, \tool_mulib\local\mutask\dequeuer::get_status()->dueentries);
+        $result = idempotent_fixture::dequeue();
+        $this->assertSame(0, $result->executed);
+
+        $requests->process(idempotent_fixture::class, 3);
+        $this->assertSame([[1, null, false], [2, 5, false], [2, 6, false], [3, null, false]], $this->get_uuid_entries());
+        $this->assertSame([
+            [idempotent_fixture::class, 1],
+            [idempotent_fixture::class, 2],
+            [idempotent_fixture::class, 3],
+        ], $this->get_adhocs());
+        $this->assertNull($requests->get_transaction_uuid());
+
+        // Next transaction gets new UUID.
+        $transaction = $DB->start_delegated_transaction();
+        $this->assertNotSame($uuid, $requests->get_transaction_uuid());
+        $transaction->allow_commit();
+    }
+
+    public function test_transaction_rollback(): void {
+        global $DB;
+
+        $requests = \core\di::get(mutask_requests::class);
+        $transaction = $DB->start_delegated_transaction();
+        $requests->process(idempotent_fixture::class, 1);
+        $this->assertCount(1, $this->get_entries());
+        try {
+            $transaction->rollback(new \moodle_exception('error'));
+        } catch (\moodle_exception $ex) {
+            $this->assertSame('error', $ex->errorcode);
+        }
+        $requests->finalise_transaction();
+        $this->assertSame([], $this->get_entries());
+        $this->assertSame([], $this->get_adhocs());
+    }
+
+    public function test_transaction_sweeper(): void {
+        global $DB;
+
+        $requests = \core\di::get(mutask_requests::class);
+        $transaction = $DB->start_delegated_transaction();
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 2);
+        $transaction->allow_commit();
+
+        // Committed entries are visible to the sweeper, it may finalise them.
+        $finalised = \tool_mulib\local\mutask\dequeuer::finalise_transaction(null);
+        $this->assertCount(2, $finalised);
+        $this->assertSame([[1, null, false], [2, null, false]], $this->get_uuid_entries());
+
+        // Transaction commit was not detected before the next transaction, the finalised entry is not reused.
+        $transaction = $DB->start_delegated_transaction();
+        $requests->process(idempotent_fixture::class, 1);
+        $requests->process(idempotent_fixture::class, 1);
+        $transaction->allow_commit();
+        $this->assertSame([[1, null, false], [2, null, false], [1, null, true]], $this->get_uuid_entries());
+
+        $requests->finalise_transaction();
+        $this->assertSame([[1, null, false], [2, null, false], [1, null, false]], $this->get_uuid_entries());
+        $this->assertSame([[idempotent_fixture::class, 1]], $this->get_adhocs());
+
+        $task = new \tool_mulib\task\mutask_sweep();
+        $this->expectOutputRegex('/Executed mutask entries: 2, failed: 0/');
+        $task->execute();
+    }
+
     public function test_flush_on_shutdown(): void {
         global $DB;
 

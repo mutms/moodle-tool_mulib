@@ -465,15 +465,14 @@ final class dequeuer_test extends \advanced_testcase {
         $this->assertSame(1, $result->executed);
         $this->assertSame(1, $result->failed);
 
-        // Nothing written during the runs, one full request after each run, also after failure.
+        // Nothing written during the runs, one full request after the first run, also after failure,
+        // the queued entry covers the request of the second run.
         $this->assertSame([1, 1], $counts);
         $mutaskid = $DB->get_field('tool_mulib_mutask', 'id', ['classname' => idempotent_fixture::class, 'itemid' => 7]);
         $entries = $DB->get_records('tool_mulib_mutask_queue', ['mutaskid' => $mutaskid]);
-        $this->assertCount(2, $entries);
-        foreach ($entries as $entry) {
-            $this->assertNull($entry->subitemid);
-        }
-        $this->assertSame(2, $DB->count_records('task_adhoc', ['classname' => '\\' . \tool_mulib\task\mutask_process_asap::class]));
+        $this->assertCount(1, $entries);
+        $this->assertNull(reset($entries)->subitemid);
+        $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => '\\' . \tool_mulib\task\mutask_process_asap::class]));
     }
 
     public function test_dequeue_cutoff(): void {

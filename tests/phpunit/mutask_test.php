@@ -338,21 +338,44 @@ final class mutask_test extends \advanced_testcase {
         $this->assertLessThanOrEqual(100000, (int)$task->nextruntime);
         $this->assertSame(['classname' => job_fixture::class, 'itemid' => 1], json_decode($task->customdata, true));
 
+        // Queued unclaimed entry covers idempotent requests.
         $id1 = idempotent_fixture::process_asap(2);
-        $id2 = idempotent_fixture::process_asap(2);
-        $this->assertNotSame($id1, $id2);
-        $this->assertSame(3, $DB->count_records('task_adhoc', $adhoc));
+        $this->assertNotNull($id1);
+        $this->assertNull(idempotent_fixture::process_asap(2));
+        $this->assertNull(idempotent_fixture::process_asap(2, 5));
+        $this->assertSame(2, $DB->count_records('task_adhoc', $adhoc));
+        $id2 = idempotent_fixture::process_asap(3, 5);
+        $this->assertNotNull($id2);
+        $this->assertNull(idempotent_fixture::process_asap(3, 5));
+        $this->assertNotNull(idempotent_fixture::process_asap(3, 6));
+        $this->assertNotNull(idempotent_fixture::process_asap(3));
+        $this->assertSame(5, $DB->count_records('task_adhoc', $adhoc));
 
-        // Adhoc task is rolled back together with the entry.
+        // Claimed entries are not reused.
+        $DB->set_field('tool_mulib_mutask_queue', 'claim', \tool_mulib\local\mulib::uuid7(), ['id' => $id1]);
+        $this->assertNotNull(idempotent_fixture::process_asap(2));
+        $this->assertSame(6, $DB->count_records('task_adhoc', $adhoc));
+
+        // Requests inside transactions are queued after the commit.
+        $count = $DB->count_records('tool_mulib_mutask_queue');
         $transaction = $DB->start_delegated_transaction();
-        $id3 = idempotent_fixture::process_asap(2);
+        $this->assertNull(idempotent_fixture::process_asap(4));
         try {
             $transaction->rollback(new \moodle_exception('error'));
         } catch (\moodle_exception $ex) {
             $this->assertSame('error', $ex->errorcode);
         }
-        $this->assertFalse($DB->record_exists('tool_mulib_mutask_queue', ['id' => $id3]));
-        $this->assertSame(3, $DB->count_records('task_adhoc', $adhoc));
+        $this->assertSame($count, $DB->count_records('tool_mulib_mutask_queue'));
+        $this->assertSame(6, $DB->count_records('task_adhoc', $adhoc));
+        \core\di::get(\tool_mulib\mutask_requests::class)->finalise_transaction();
+        $this->assertSame(6, $DB->count_records('task_adhoc', $adhoc));
+
+        try {
+            idempotent_fixture::process_asap(1, null, ['a' => 1]);
+            $this->fail('Exception expected');
+        } catch (\core\exception\coding_exception $ex) {
+            $this->assertStringContainsString('Idempotent mutask does not support data', $ex->getMessage());
+        }
     }
 
     public function test_dequeue(): void {
