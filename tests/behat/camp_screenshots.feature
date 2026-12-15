@@ -68,6 +68,15 @@ Feature: Additional tools library camp registry screenshots
     And I change viewport size to "1280x900"
     And I make camp screenshot "profilefields.png" for "tool_mulib" plugin
 
+  Scenario: Make camp screenshot of advanced task queue
+    Given I skip tests if "tool_mureport" is not installed
+    And I log in as "admin"
+    And I navigate to "Users > Accounts > Cached profile fields" in site administration
+    And I click on "Cache field" "link" in the "Employee ID" "table_row"
+    And I click on "Cache field" "button" in the "dialog[open]" "css_element"
+    And I run all ad-hoc tasks
+    And I click on "Cache field" "link" in the "Mentor" "table_row"
+    And I click on "Cache field" "button" in the "dialog[open]" "css_element"
     When I navigate to "Server > Advanced tasks > Advanced task queue" in site administration
     And I change viewport size to "1280x600"
     Then I should see "tool_mulib\mutask\profilefield_populate" in the ".tool_mureport-table" "css_element"
